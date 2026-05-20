@@ -91,8 +91,8 @@ static struct snd_soc_dai_link a370db_dai[] = {
 },
 };
 
-static struct snd_soc_card a370db = {
-	.name = "a370db",
+static struct snd_soc_card_driver a370db = {
+	.default_name = "a370db",
 	.owner = THIS_MODULE,
 	.dai_link = a370db_dai,
 	.num_links = ARRAY_SIZE(a370db_dai),
@@ -109,10 +109,7 @@ static void a370db_of_node_put(void *np)
 
 static int a370db_probe(struct platform_device *pdev)
 {
-	struct snd_soc_card *card = &a370db;
 	int ret;
-
-	card->dev = &pdev->dev;
 
 	a370db_dai[0].cpus->of_node =
 		of_parse_phandle(pdev->dev.of_node,
@@ -161,7 +158,7 @@ static int a370db_probe(struct platform_device *pdev)
 			return ret;
 	}
 
-	return devm_snd_soc_register_card(card->dev, card);
+	return devm_snd_soc_register_card2(&pdev->dev, &a370db);
 }
 
 static const struct of_device_id a370db_dt_ids[] __maybe_unused = {
