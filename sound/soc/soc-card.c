@@ -686,9 +686,11 @@ static void __soc_card_setup_name(struct snd_soc_card *card,
 		dev_err(card->dev, "ASoC: driver name too long '%s' -> '%s'\n", src, name);
 }
 
+static void snd_soc_card_driver_aux_devs_remove(struct snd_soc_card_driver *card_driver);
 static void snd_soc_card_cleanup_resources(struct snd_soc_card *card)
 {
 	struct snd_soc_pcm_runtime *rtd, *n;
+	struct snd_soc_card_driver *driver = snd_soc_card_to_driver(card);
 
 	if (card->snd_card)
 		snd_card_disconnect_sync(card->snd_card);
@@ -712,6 +714,7 @@ static void snd_soc_card_cleanup_resources(struct snd_soc_card *card)
 	/* remove auxiliary devices */
 	snd_soc_card_aux_remove(card);
 	snd_soc_card_aux_unbind(card);
+	snd_soc_card_driver_aux_devs_remove(driver);
 
 	snd_soc_dapm_free(snd_soc_card_to_dapm(card));
 	snd_soc_card_debugfs_cleanup(card);
@@ -1928,6 +1931,57 @@ int snd_soc_card_of_parse_audio_routing(struct snd_soc_card *card, const char *p
 }
 EXPORT_SYMBOL_GPL(snd_soc_card_of_parse_audio_routing);
 
+static void snd_soc_card_driver_aux_devs_remove(struct snd_soc_card_driver *card_driver)
+{
+	struct snd_soc_aux_dev *aux;
+	int i;
+
+	for_each_card_driver_pre_auxs(card_driver, i, aux) {
+		if (aux->dlc.of_node)
+			of_node_put(aux->dlc.of_node);
+		aux->dlc.of_node = NULL;
+	}
+}
+
+int snd_soc_card_driver_of_parse_aux_devs(struct device *dev,
+					  struct snd_soc_card_driver *card_driver,
+					  const char *propname)
+{
+	struct device_node *node = dev->of_node;
+	struct snd_soc_aux_dev *aux;
+	int num, i;
+
+	num = of_count_phandle_with_args(node, propname, NULL);
+	if (num == -ENOENT) {
+		return 0;
+	} else if (num < 0) {
+		dev_err(dev, "ASOC: Property '%s' could not be read: %d\n",
+			propname, num);
+		return num;
+	}
+
+	aux = devm_kzalloc_objs(dev, *aux, num);
+	if (!aux)
+		return -ENOMEM;
+
+	card_driver->aux_dev		= aux;
+	card_driver->num_aux_devs	= num;
+
+	for_each_card_driver_pre_auxs(card_driver, i, aux) {
+		aux->dlc.of_node = of_parse_phandle(node, propname, i);
+		if (!aux->dlc.of_node)
+			goto roll_back;
+	}
+
+	return 0;
+
+roll_back:
+	snd_soc_card_driver_aux_devs_remove(card_driver);
+	return -EINVAL;
+}
+EXPORT_SYMBOL_GPL(snd_soc_card_driver_of_parse_aux_devs);
+
+/* REMOVE ME */
 int snd_soc_card_of_parse_aux_devs(struct snd_soc_card *card, const char *propname)
 {
 	struct device_node *node = card->dev->of_node;
