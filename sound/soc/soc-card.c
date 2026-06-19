@@ -2139,3 +2139,11 @@ SOC_CARD_LIST_HEAD_ENTRY(widget);
 SOC_CARD_LIST_HEAD_ENTRY(path);
 SOC_CARD_LIST_HEAD_ENTRY(dapm);
 SOC_CARD_LIST_HEAD_ENTRY(dapm_dirty);
+
+#if IS_ENABLED(CONFIG_SND_SOC_TEST_HACK)
+#include <sound/soc-test-hack.h>
+int test_hack_card_new(struct snd_soc_card *card)
+{
+	return snd_card_new(card->dev, -1, NULL, THIS_MODULE, 0, &card->snd_card);
+}
+#endif /* CONFIG_SND_SOC_TEST_HACK */
