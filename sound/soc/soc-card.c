@@ -1339,6 +1339,39 @@ void snd_soc_card_flush_all_delayed_work(struct snd_soc_card *card)
 		flush_delayed_work(&rtd->delayed_work);
 }
 
+struct snd_soc_card *snd_soc_card_alloc(struct device *dev)
+{
+	struct snd_soc_card *card;
+	struct snd_soc_dapm_context *dapm;
+
+	card = devm_kzalloc(dev, sizeof(*card), GFP_KERNEL);
+	dapm = snd_soc_dapm_alloc(dev);
+	if (!card || !dapm)
+		return NULL;
+
+	card->dev		= dev;
+	card->instantiated	= 0;
+	card->dapm		= dapm;
+
+	dev_set_drvdata(card->dev, card);
+
+	INIT_LIST_HEAD(&card->widget_list_head);
+	INIT_LIST_HEAD(&card->path_list_head);
+	INIT_LIST_HEAD(&card->dapm_list_head);
+	INIT_LIST_HEAD(&card->dapm_dirty_list_head);
+	INIT_LIST_HEAD(&card->aux_list_head);
+	INIT_LIST_HEAD(&card->component_list_head);
+	INIT_LIST_HEAD(&card->unbound_list);
+	INIT_LIST_HEAD(&card->rtd_list_head);
+
+	mutex_init(&card->mutex);
+	mutex_init(&card->dapm_mutex);
+	mutex_init(&card->pcm_mutex);
+
+	return card;
+}
+EXPORT_SYMBOL_GPL(snd_soc_card_alloc);
+
 /**
  * snd_soc_register_card - Register a card with the ASoC core
  *
