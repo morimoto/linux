@@ -1372,6 +1372,7 @@ struct snd_soc_card *snd_soc_card_alloc(struct device *dev)
 }
 EXPORT_SYMBOL_GPL(snd_soc_card_alloc);
 
+/* REMOVE ME */
 /**
  * snd_soc_register_card - Register a card with the ASoC core
  *
@@ -1409,13 +1410,91 @@ int snd_soc_register_card(struct snd_soc_card *card)
 }
 EXPORT_SYMBOL_GPL(snd_soc_register_card);
 
+int snd_soc_card_register(struct snd_soc_card *card, struct snd_soc_card_driver *driver)
+{
+	if (!card->name)
+		snd_soc_card_set_name(card, driver->default_name);
+	if (!card->long_name)
+		snd_soc_card_set_long_name(card, driver->default_long_name);
+	if (!card->components)
+		snd_soc_card_set_components(card, driver->default_components);
+
+	if (!card->name || !card->dev)
+		return -EINVAL;
+
+	card->driver	= driver;
+
+	/*
+	 * REMOVE ME
+	 *
+	 * To keep compatible, use driver settings as-is for now.
+	 */
+	card->driver_name			= driver->driver_name;
+
+	card->owner				= driver->owner;
+
+	card->probe				= driver->probe;
+	card->late_probe			= driver->late_probe;
+	card->fixup_controls			= driver->fixup_controls;
+	card->remove				= driver->remove;
+	card->suspend_pre			= driver->suspend_pre;
+	card->suspend_post			= driver->suspend_post;
+	card->resume_pre			= driver->resume_pre;
+	card->resume_post			= driver->resume_post;
+	card->set_bias_level			= driver->set_bias_level;
+	card->set_bias_level_post		= driver->set_bias_level_post;
+	card->add_dai_link			= driver->add_dai_link;
+	card->remove_dai_link			= driver->remove_dai_link;
+
+	card->dai_link				= driver->dai_link;
+	card->num_links				= driver->num_links;
+	card->codec_conf			= driver->codec_conf;
+	card->num_configs			= driver->num_configs;
+	card->aux_dev				= driver->aux_dev;
+	card->num_aux_devs			= driver->num_aux_devs;
+	card->controls				= driver->controls;
+	card->num_controls			= driver->num_controls;
+	card->dapm_widgets			= driver->dapm_widgets;
+	card->num_dapm_widgets			= driver->num_dapm_widgets;
+	card->dapm_routes			= driver->dapm_routes;
+	card->num_dapm_routes			= driver->num_dapm_routes;
+	card->ignore_suspend_widgets		= driver->ignore_suspend_widgets;
+	card->num_ignore_suspend_widgets	= driver->num_ignore_suspend_widgets;
+	card->of_dapm_widgets			= driver->of_dapm_widgets;
+	card->num_of_dapm_widgets		= driver->num_of_dapm_widgets;
+	card->of_dapm_routes			= driver->of_dapm_routes;
+	card->num_of_dapm_routes		= driver->num_of_dapm_routes;
+	card->of_ignore_suspend_widgets		= driver->of_ignore_suspend_widgets;
+	card->num_of_ignore_suspend_widgets	= driver->num_of_ignore_suspend_widgets;
+	card->fully_routed			= driver->fully_routed;
+	card->component_chaining		= driver->component_chaining;
+
+	guard(mutex)(&client_mutex);
+
+	return snd_soc_card_bind_call(card);
+}
+EXPORT_SYMBOL_GPL(snd_soc_card_register);
+
+/* RENAME ME */
+int snd_soc_register_card2(struct device *dev, struct snd_soc_card_driver *driver)
+{
+	struct snd_soc_card *card;
+
+	card = snd_soc_card_alloc(dev);
+	if (!card)
+		return -ENOMEM;
+
+	return snd_soc_card_register(card, driver);
+}
+EXPORT_SYMBOL_GPL(snd_soc_register_card2);
+
 /**
- * snd_soc_unregister_card - Unregister a card with the ASoC core
+ * snd_soc_card_unregister - Unregister a card with the ASoC core
  *
  * @card: Card to unregister
  *
  */
-void snd_soc_unregister_card(struct snd_soc_card *card)
+void snd_soc_card_unregister(struct snd_soc_card *card)
 {
 	guard(mutex)(&client_mutex);
 
@@ -1423,7 +1502,7 @@ void snd_soc_unregister_card(struct snd_soc_card *card)
 
 	dev_dbg(card->dev, "ASoC: Unregistered card '%s'\n", card->name);
 }
-EXPORT_SYMBOL_GPL(snd_soc_unregister_card);
+EXPORT_SYMBOL_GPL(snd_soc_card_unregister);
 
 /**
  * devm_snd_soc_register_card - resource managed card registration
@@ -1542,7 +1621,7 @@ int snd_soc_card_of_parse_name(struct snd_soc_card *card, const char *propname)
 	/*
 	 * EINVAL means the property does not exist. This is fine providing
 	 * card->name was previously set, which is checked later in
-	 * snd_soc_register_card().
+	 * snd_soc_card_register().
 	 */
 	if (ret < 0 && ret != -EINVAL) {
 		dev_err(card->dev,
