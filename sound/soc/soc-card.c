@@ -1384,6 +1384,11 @@ void snd_soc_card_rebind(void)
 		snd_soc_card_bind_call(card);
 }
 
+enum snd_soc_card_subclass {
+	SND_SOC_CARD_CLASS_ROOT		= 0,
+	SND_SOC_CARD_CLASS_RUNTIME	= 1,
+};
+
 void snd_soc_card_mutex_lock_root(struct snd_soc_card *card)
 {
 	mutex_lock_nested(&card->mutex, SND_SOC_CARD_CLASS_ROOT);
