@@ -1,5 +1,7 @@
 # Empty line below is needed
 
+# Rejected: https://lore.kernel.org/linux-renesas-soc/e44f2383-0a7b-411c-ba42-5f19156d2a08@kernel.org/
+e9411b103398b media: rcar-vin: rcar-dma: Fix error state message reports by V4L2 videobuf2 framework
 # Upstream does not need special clock handling for SCMI clocks
 9f0770d446d98 arm64: dts: r8a78000: add clock rate for WWDT driver
 # WWDT0-19 do not get enabled in the generic upstream DT unless there is a use case
