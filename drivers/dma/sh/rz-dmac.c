@@ -549,12 +549,21 @@ static void rz_dmac_free_chan_resources(struct dma_chan *chan)
 	struct rz_dmac *dmac = to_rz_dmac(chan->device);
 	struct rz_dmac_desc *desc, *_desc;
 	unsigned long flags;
+	int ret;
+
+	ret = pm_runtime_resume_and_get(dmac->dev);
+	if (ret) {
+		dev_err(dmac->dev, "RPM resume failed for channel %s, ret=%d\n!",
+			dma_chan_name(chan), ret);
+	}
 
 	spin_lock_irqsave(&channel->vc.lock, flags);
 
 	rz_lmdesc_setup(channel, channel->lmdesc.base);
 
-	rz_dmac_disable_hw(channel);
+	/*  Skip touching HW if RPM resume failed. Let the cleanup do its jobs. */
+	if (!ret)
+		rz_dmac_disable_hw(channel);
 
 	if (channel->mid_rid >= 0) {
 		clear_bit(channel->mid_rid, dmac->modules);
@@ -578,6 +587,9 @@ static void rz_dmac_free_chan_resources(struct dma_chan *chan)
 	INIT_LIST_HEAD(&channel->ld_free);
 
 	spin_unlock_irqrestore(&channel->vc.lock, flags);
+
+	if (!ret)
+		pm_runtime_put(dmac->dev);
 }
 
 static struct dma_async_tx_descriptor *
@@ -697,11 +709,21 @@ rz_dmac_prep_dma_cyclic(struct dma_chan *chan, dma_addr_t buf_addr,
 static int rz_dmac_terminate_all(struct dma_chan *chan)
 {
 	struct rz_dmac_chan *channel = to_rz_dmac_chan(chan);
+	struct rz_dmac *dmac = to_rz_dmac(chan->device);
 	unsigned long flags;
 	LIST_HEAD(head);
+	int ret;
+
+	ret = pm_runtime_resume_and_get(dmac->dev);
+	if (ret) {
+		dev_err(dmac->dev, "RPM resume failed for channel %s, ret=%d\n!",
+			dma_chan_name(chan), ret);
+	}
 
 	spin_lock_irqsave(&channel->vc.lock, flags);
-	rz_dmac_disable_hw(channel);
+	/* Don't return if RPM failed. Let the cleanup do its jobs. */
+	if (!ret)
+		rz_dmac_disable_hw(channel);
 	rz_lmdesc_setup(channel, channel->lmdesc.base);
 
 	if (channel->desc) {
@@ -716,13 +738,22 @@ static int rz_dmac_terminate_all(struct dma_chan *chan)
 	spin_unlock_irqrestore(&channel->vc.lock, flags);
 	vchan_dma_desc_free_list(&channel->vc, &head);
 
-	return 0;
+	if (!ret)
+		pm_runtime_put(dmac->dev);
+
+	return ret;
 }
 
 static void rz_dmac_issue_pending(struct dma_chan *chan)
 {
 	struct rz_dmac_chan *channel = to_rz_dmac_chan(chan);
+	struct rz_dmac *dmac = to_rz_dmac(chan->device);
 	unsigned long flags;
+	int ret;
+
+	ret = pm_runtime_resume_and_get(dmac->dev);
+	if (ret)
+		return;
 
 	spin_lock_irqsave(&channel->vc.lock, flags);
 
@@ -734,6 +765,8 @@ static void rz_dmac_issue_pending(struct dma_chan *chan)
 		rz_dmac_xfer_desc(channel);
 
 	spin_unlock_irqrestore(&channel->vc.lock, flags);
+
+	pm_runtime_put(dmac->dev);
 }
 
 static u8 rz_dmac_ds_to_val_mapping(enum dma_slave_buswidth ds)
@@ -807,12 +840,18 @@ static void rz_dmac_device_synchronize(struct dma_chan *chan)
 
 	vchan_synchronize(&channel->vc);
 
+	ret = pm_runtime_resume_and_get(dmac->dev);
+	if (ret)
+		return;
+
 	ret = read_poll_timeout(rz_dmac_ch_readl, chstat, !(chstat & CHSTAT_EN),
 				100, 100000, false, channel, CHSTAT, 1);
 	if (ret < 0)
 		dev_warn(dmac->dev, "DMA Timeout");
 
 	rz_dmac_set_dma_req_no(dmac, channel->index, dmac->info->default_dma_req_no);
+
+	pm_runtime_put(dmac->dev);
 }
 
 static struct rz_lmdesc *
@@ -866,6 +905,7 @@ static int rz_dmac_chan_get_residue(struct device *dev, struct rz_dmac_chan *cha
 	struct rz_dmac_desc *desc = NULL;
 	struct virt_dma_desc *vd;
 	u32 crla, crtb, i;
+	int ret;
 
 	vd = vchan_find_desc(&channel->vc, cookie);
 	if (vd) {
@@ -883,6 +923,10 @@ static int rz_dmac_chan_get_residue(struct device *dev, struct rz_dmac_chan *cha
 		*residue = 0;
 		return 0;
 	}
+
+	ret = pm_runtime_resume_and_get(dev);
+	if (ret)
+		return ret;
 
 	/*
 	 * We need to read two registers. Make sure the hardware does not move
@@ -904,6 +948,8 @@ static int rz_dmac_chan_get_residue(struct device *dev, struct rz_dmac_chan *cha
 	 * One virtual descriptor can have many lmdesc.
 	 */
 	*residue = crtb + rz_dmac_calculate_residue_bytes_in_vd(channel, desc, crla);
+
+	pm_runtime_put(dev);
 
 	return 0;
 }
@@ -965,10 +1011,21 @@ set_bit:
 static int rz_dmac_device_pause(struct dma_chan *chan)
 {
 	struct rz_dmac_chan *channel = to_rz_dmac_chan(chan);
+	struct rz_dmac *dmac = to_rz_dmac(chan->device);
+	int ret;
 
-	guard(spinlock_irqsave)(&channel->vc.lock);
+	ret = pm_runtime_resume_and_get(dmac->dev);
+	if (ret)
+		return ret;
 
-	return rz_dmac_device_pause_set(channel, BIT(RZ_DMAC_CHAN_STATUS_PAUSED));
+	scoped_guard(spinlock_irqsave, &channel->vc.lock) {
+		ret = rz_dmac_device_pause_set(channel,
+					       BIT(RZ_DMAC_CHAN_STATUS_PAUSED));
+	}
+
+	pm_runtime_put(dmac->dev);
+
+	return ret;
 }
 
 static int rz_dmac_device_resume_set(struct rz_dmac_chan *channel,
@@ -994,13 +1051,23 @@ static int rz_dmac_device_resume_set(struct rz_dmac_chan *channel,
 static int rz_dmac_device_resume(struct dma_chan *chan)
 {
 	struct rz_dmac_chan *channel = to_rz_dmac_chan(chan);
+	struct rz_dmac *dmac = to_rz_dmac(chan->device);
+	int ret;
 
-	guard(spinlock_irqsave)(&channel->vc.lock);
+	ret = pm_runtime_resume_and_get(dmac->dev);
+	if (ret)
+		return ret;
 
-	if (!(channel->status & BIT(RZ_DMAC_CHAN_STATUS_PAUSED)))
-		return 0;
+	scoped_guard(spinlock_irqsave, &channel->vc.lock) {
+		if (channel->status & BIT(RZ_DMAC_CHAN_STATUS_PAUSED)) {
+			ret = rz_dmac_device_resume_set(channel,
+							BIT(RZ_DMAC_CHAN_STATUS_PAUSED));
+		}
+	}
 
-	return rz_dmac_device_resume_set(channel, BIT(RZ_DMAC_CHAN_STATUS_PAUSED));
+	pm_runtime_put(dmac->dev);
+
+	return ret;
 }
 
 /*
@@ -1274,6 +1341,7 @@ static int rz_dmac_probe(struct platform_device *pdev)
 		return dev_err_probe(&pdev->dev, PTR_ERR(dmac->rstc),
 				     "failed to get resets\n");
 
+	pm_runtime_irq_safe(&pdev->dev);
 	pm_runtime_enable(&pdev->dev);
 	ret = pm_runtime_resume_and_get(&pdev->dev);
 	if (ret < 0) {
