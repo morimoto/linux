@@ -48,7 +48,7 @@ KUNIT_DEFINE_ACTION_WRAPPER(device_remove_software_node_wrapper,
 KUNIT_DEFINE_ACTION_WRAPPER(cs35l56_remove_wrapper, cs35l56_remove,
 			    struct cs35l56_private *)
 
-KUNIT_DEFINE_ACTION_WRAPPER(snd_soc_unregister_card_wrapper, snd_soc_unregister_card,
+KUNIT_DEFINE_ACTION_WRAPPER(snd_soc_unregister_card_wrapper, snd_soc_card_unregister,
 			    struct snd_soc_card *)
 
 struct cs35l56_test_priv {
@@ -876,6 +876,7 @@ static void cs35l56_test_component_probe_omits_asp(struct kunit *test)
 	struct cs35l56_test_priv *priv = test->priv;
 	struct cs35l56_private *cs35l56 = priv->cs35l56_priv;
 	struct snd_soc_card *card = cs35l56->component->card;
+	struct snd_soc_card_driver *card_driver;
 	struct snd_soc_aux_dev *aux;
 	struct faux_device *card_dev;
 
@@ -912,12 +913,15 @@ static void cs35l56_test_component_probe_omits_asp(struct kunit *test)
 	aux = kunit_kzalloc(test, sizeof(*aux), GFP_KERNEL);
 	KUNIT_ASSERT_NOT_NULL(test, aux);
 	aux->dlc.name = dev_name(cs35l56->base.dev);
-	card->name = "cs35l56-test";
-	card->dev = &card_dev->dev;
-	card->owner = THIS_MODULE;
-	card->aux_dev = aux;
-	card->num_aux_devs = 1;
-	KUNIT_ASSERT_EQ(test, 0, snd_soc_register_card(card));
+
+	card_driver = kunit_kzalloc(test, sizeof(*card_driver), GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, card_driver);
+	card_driver->default_name = "cs35l56-test";
+	card_driver->owner = THIS_MODULE;
+	card_driver->aux_dev = aux;
+	card_driver->num_aux_devs = 1;
+
+	KUNIT_ASSERT_EQ(test, 0, snd_soc_card_register(card, card_driver));
 	KUNIT_ASSERT_EQ(test, 0,
 			kunit_add_action_or_reset(test, snd_soc_unregister_card_wrapper, card));
 	KUNIT_ASSERT_TRUE(test, card->instantiated);
@@ -949,6 +953,7 @@ static void cs35l56_test_component_probe_omits_sdw_mux(struct kunit *test)
 	struct cs35l56_test_priv *priv = test->priv;
 	struct cs35l56_private *cs35l56 = priv->cs35l56_priv;
 	struct snd_soc_card *card = cs35l56->component->card;
+	struct snd_soc_card_driver *card_driver;
 	struct snd_soc_aux_dev *aux;
 	struct faux_device *card_dev;
 
@@ -985,12 +990,15 @@ static void cs35l56_test_component_probe_omits_sdw_mux(struct kunit *test)
 	aux = kunit_kzalloc(test, sizeof(*aux), GFP_KERNEL);
 	KUNIT_ASSERT_NOT_NULL(test, aux);
 	aux->dlc.name = dev_name(cs35l56->base.dev);
-	card->name = "cs35l56-test";
-	card->dev = &card_dev->dev;
-	card->owner = THIS_MODULE;
-	card->aux_dev = aux;
-	card->num_aux_devs = 1;
-	KUNIT_ASSERT_EQ(test, 0, snd_soc_register_card(card));
+
+	card_driver = kunit_kzalloc(test, sizeof(*card_driver), GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, card_driver);
+	card_driver->default_name = "cs35l56-test";
+	card_driver->owner = THIS_MODULE;
+	card_driver->aux_dev = aux;
+	card_driver->num_aux_devs = 1;
+
+	KUNIT_ASSERT_EQ(test, 0, snd_soc_card_register(card, card_driver));
 	KUNIT_ASSERT_EQ(test, 0,
 			kunit_add_action_or_reset(test, snd_soc_unregister_card_wrapper, card));
 	KUNIT_ASSERT_TRUE(test, card->instantiated);
