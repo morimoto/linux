@@ -673,8 +673,8 @@ static struct snd_soc_dai_link an7581_pcm_dai_links[] = {
 	},
 };
 
-static struct snd_soc_card an7581_pcm_card = {
-	.name = "an7581-pcm",
+static struct snd_soc_card_driver an7581_pcm_card_driver = {
+	.default_name = "an7581-pcm",
 	.owner = THIS_MODULE,
 	.dai_link = an7581_pcm_dai_links,
 	.num_links = ARRAY_SIZE(an7581_pcm_dai_links),
@@ -806,7 +806,8 @@ static const struct regmap_config an7581_pcm_regmap_config = {
 
 static int an7581_pcm_probe(struct platform_device *pdev)
 {
-	struct snd_soc_card *card = &an7581_pcm_card;
+	struct snd_soc_card *card;
+	struct snd_soc_card_driver *card_driver = &an7581_pcm_card_driver;
 	struct snd_soc_dai_link *dai_link;
 	struct device *dev = &pdev->dev;
 	struct an7581_pcm_priv *priv;
@@ -816,10 +817,9 @@ static int an7581_pcm_probe(struct platform_device *pdev)
 	int ret;
 	int i;
 
-	card->dev = dev;
-
+	card = snd_soc_card_alloc(dev);
 	priv = devm_kzalloc(dev, sizeof(*priv), GFP_KERNEL);
-	if (!priv)
+	if (!card || !priv)
 		return -ENOMEM;
 	snd_soc_card_set_drvdata(card, priv);
 
@@ -870,7 +870,7 @@ static int an7581_pcm_probe(struct platform_device *pdev)
 	if (!priv->rx_descs)
 		return -ENOMEM;
 
-	for_each_card_prelinks(card, i, dai_link)
+	for_each_card_driver_prelinks(card_driver, i, dai_link)
 		dai_link->platforms->of_node = dev->of_node;
 
 	ret = devm_snd_soc_register_component(dev,
@@ -886,7 +886,7 @@ static int an7581_pcm_probe(struct platform_device *pdev)
 	if (ret)
 		return dev_err_probe(dev, ret, "Cannot register PCM DAI component\n");
 
-	ret = devm_snd_soc_register_card(dev, card);
+	ret = devm_snd_soc_card_register(card, card_driver);
 	if (ret)
 		return dev_err_probe(dev, ret, "%s snd_soc_register_card fail\n", __func__);
 
@@ -895,7 +895,7 @@ static int an7581_pcm_probe(struct platform_device *pdev)
 
 static void an7581_pcm_remove(struct platform_device *pdev)
 {
-	struct snd_soc_card *card = &an7581_pcm_card;
+	struct snd_soc_card *card = platform_get_drvdata(pdev);
 	struct an7581_pcm_priv *priv;
 
 	priv = snd_soc_card_get_drvdata(card);
