@@ -541,3 +541,5 @@
   percpu_ref_exit
   wbt_disable_default
   wbt_enable_default
+  usb_mon_register
+  usb_mon_deregister

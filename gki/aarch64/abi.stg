@@ -5724,6 +5724,11 @@ pointer_reference {
   pointee_type_id: 0x1fe47867
 }
 pointer_reference {
+  id: 0x0d69faf0
+  kind: POINTER
+  pointee_type_id: 0x1fe70d5c
+}
+pointer_reference {
   id: 0x0d6b4ee3
   kind: POINTER
   pointee_type_id: 0x1feddd12
@@ -5747,6 +5752,11 @@ pointer_reference {
   id: 0x0d6dc297
   kind: POINTER
   pointee_type_id: 0x1ff7ecc0
+}
+pointer_reference {
+  id: 0x0d6f88fd
+  kind: POINTER
+  pointee_type_id: 0x1ffec568
 }
 pointer_reference {
   id: 0x0d70ef7c
@@ -26624,6 +26634,11 @@ pointer_reference {
   pointee_type_id: 0xe80a9508
 }
 pointer_reference {
+  id: 0x3092bb05
+  kind: POINTER
+  pointee_type_id: 0xe80a0a88
+}
+pointer_reference {
   id: 0x30934160
   kind: POINTER
   pointee_type_id: 0xe80de31f
@@ -40832,6 +40847,11 @@ qualified {
   id: 0xe800be4e
   qualifier: CONST
   qualified_type_id: 0xd0454fb3
+}
+qualified {
+  id: 0xe80a0a88
+  qualifier: CONST
+  qualified_type_id: 0xd06f9ca9
 }
 qualified {
   id: 0xe80a9508
@@ -229238,6 +229258,12 @@ member {
   offset: 704
 }
 member {
+  id: 0x3d1f2d49
+  name: "urb_complete"
+  type_id: 0x0d69faf0
+  offset: 128
+}
+member {
   id: 0xad94a928
   name: "urb_dequeue"
   type_id: 0x2fa0c176
@@ -229265,6 +229291,17 @@ member {
   name: "urb_list"
   type_id: 0xd3c80119
   offset: 256
+}
+member {
+  id: 0x08016563
+  name: "urb_submit"
+  type_id: 0x0d6f88fd
+}
+member {
+  id: 0xb5ec1f11
+  name: "urb_submit_error"
+  type_id: 0x0d69faf0
+  offset: 64
 }
 member {
   id: 0x7fecfca8
@@ -304945,6 +304982,17 @@ struct_union {
   }
 }
 struct_union {
+  id: 0xd06f9ca9
+  kind: STRUCT
+  name: "usb_mon_operations"
+  definition {
+    bytesize: 24
+    member_id: 0x08016563
+    member_id: 0xb5ec1f11
+    member_id: 0x3d1f2d49
+  }
+}
+struct_union {
   id: 0x06d1bf9c
   kind: STRUCT
   name: "usb_os_desc"
@@ -348506,6 +348554,13 @@ function {
   parameter_id: 0x3df8f8c1
 }
 function {
+  id: 0x1fe70d5c
+  return_type_id: 0x48b5725f
+  parameter_id: 0x3d8951f4
+  parameter_id: 0x0130219f
+  parameter_id: 0x6720d32f
+}
+function {
   id: 0x1fe7cfb8
   return_type_id: 0x48b5725f
   parameter_id: 0x3b49ed35
@@ -348628,6 +348683,12 @@ function {
   parameter_id: 0x3e10b518
   parameter_id: 0x3e6396e0
   parameter_id: 0x6d7f5ff6
+}
+function {
+  id: 0x1ffec568
+  return_type_id: 0x48b5725f
+  parameter_id: 0x3d8951f4
+  parameter_id: 0x0130219f
 }
 function {
   id: 0x20122f85
@@ -358896,6 +358957,11 @@ function {
   return_type_id: 0x6720d32f
   parameter_id: 0x322c8c4b
   parameter_id: 0x2a1900ce
+}
+function {
+  id: 0x91a44dee
+  return_type_id: 0x6720d32f
+  parameter_id: 0x3092bb05
 }
 function {
   id: 0x91a53d53
@@ -475371,6 +475437,24 @@ elf_symbol {
   full_name: "usb_match_one_id"
 }
 elf_symbol {
+  id: 0x8c07b371
+  name: "usb_mon_deregister"
+  is_defined: true
+  symbol_type: FUNCTION
+  crc: 0xd272d446
+  type_id: 0x10985193
+  full_name: "usb_mon_deregister"
+}
+elf_symbol {
+  id: 0x0e9f17b4
+  name: "usb_mon_register"
+  is_defined: true
+  symbol_type: FUNCTION
+  crc: 0x59220e0e
+  type_id: 0x91a44dee
+  full_name: "usb_mon_register"
+}
+elf_symbol {
   id: 0x440335b8
   name: "usb_offload_check"
   is_defined: true
@@ -491070,6 +491154,8 @@ interface {
   symbol_id: 0x5754262e
   symbol_id: 0x2db08c33
   symbol_id: 0x927b119c
+  symbol_id: 0x8c07b371
+  symbol_id: 0x0e9f17b4
   symbol_id: 0x440335b8
   symbol_id: 0x201aaabd
   symbol_id: 0xf267e00f
