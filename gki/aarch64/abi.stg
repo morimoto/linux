@@ -429179,16 +429179,6 @@ function {
   parameter_id: 0x310ec01d
 }
 function {
-  id: 0x9a0372c7
-  return_type_id: 0x6720d32f
-  parameter_id: 0x18bd6530
-  parameter_id: 0x6d7f5ff6
-  parameter_id: 0x6720d32f
-  parameter_id: 0x39182992
-  parameter_id: 0x6720d32f
-  parameter_id: 0x11cfee5a
-}
-function {
   id: 0x9a038c6a
   return_type_id: 0x6720d32f
   parameter_id: 0x1e0dbd15
@@ -429286,16 +429276,6 @@ function {
   parameter_id: 0x18456730
   parameter_id: 0x6720d32f
   parameter_id: 0x6720d32f
-}
-function {
-  id: 0x9a165b0a
-  return_type_id: 0x6720d32f
-  parameter_id: 0x18bd6530
-  parameter_id: 0x6d7f5ff6
-  parameter_id: 0x33756485
-  parameter_id: 0x33756485
-  parameter_id: 0x33756485
-  parameter_id: 0x11cfee5a
 }
 function {
   id: 0x9a16828c
@@ -462587,15 +462567,6 @@ elf_symbol {
   full_name: "__traceiter_android_vh_reclaim_before_kswapd"
 }
 elf_symbol {
-  id: 0x14144e92
-  name: "__traceiter_android_vh_reclaim_target_lruvec_exit"
-  is_defined: true
-  symbol_type: FUNCTION
-  crc: 0x179da8f4
-  type_id: 0x9a165b0a
-  full_name: "__traceiter_android_vh_reclaim_target_lruvec_exit"
-}
-elf_symbol {
   id: 0x7d069e91
   name: "__traceiter_android_vh_record_mutex_lock_starttime"
   is_defined: true
@@ -463062,15 +463033,6 @@ elf_symbol {
   crc: 0x5ad014e9
   type_id: 0x9bdd9427
   full_name: "__traceiter_android_vh_sca_migrate_same"
-}
-elf_symbol {
-  id: 0x385c3a4c
-  name: "__traceiter_android_vh_scan_page_skip_current_prio"
-  is_defined: true
-  symbol_type: FUNCTION
-  crc: 0xae7d2a8d
-  type_id: 0x9a0372c7
-  full_name: "__traceiter_android_vh_scan_page_skip_current_prio"
 }
 elf_symbol {
   id: 0xa413d12c
@@ -471587,15 +471549,6 @@ elf_symbol {
   full_name: "__tracepoint_android_vh_reclaim_before_kswapd"
 }
 elf_symbol {
-  id: 0xa313ccd0
-  name: "__tracepoint_android_vh_reclaim_target_lruvec_exit"
-  is_defined: true
-  symbol_type: OBJECT
-  crc: 0x7c5aa8a7
-  type_id: 0x18ccbd2c
-  full_name: "__tracepoint_android_vh_reclaim_target_lruvec_exit"
-}
-elf_symbol {
   id: 0x761f292f
   name: "__tracepoint_android_vh_record_mutex_lock_starttime"
   is_defined: true
@@ -472062,15 +472015,6 @@ elf_symbol {
   crc: 0x7c5aa8a7
   type_id: 0x18ccbd2c
   full_name: "__tracepoint_android_vh_sca_migrate_same"
-}
-elf_symbol {
-  id: 0xb8afcbc6
-  name: "__tracepoint_android_vh_scan_page_skip_current_prio"
-  is_defined: true
-  symbol_type: OBJECT
-  crc: 0x7c5aa8a7
-  type_id: 0x18ccbd2c
-  full_name: "__tracepoint_android_vh_scan_page_skip_current_prio"
 }
 elf_symbol {
   id: 0xbb309826
@@ -550306,7 +550250,6 @@ interface {
   symbol_id: 0xb6218fbe
   symbol_id: 0x7334b2d0
   symbol_id: 0x95816c0d
-  symbol_id: 0x14144e92
   symbol_id: 0x7d069e91
   symbol_id: 0x0fa39b81
   symbol_id: 0x92518ec5
@@ -550359,7 +550302,6 @@ interface {
   symbol_id: 0x2540195e
   symbol_id: 0x979b6b9c
   symbol_id: 0x3b3c5487
-  symbol_id: 0x385c3a4c
   symbol_id: 0xa413d12c
   symbol_id: 0x3a4e20d6
   symbol_id: 0x237634b3
@@ -551306,7 +551248,6 @@ interface {
   symbol_id: 0x53ff9924
   symbol_id: 0x1a12ee26
   symbol_id: 0xfeaae6bb
-  symbol_id: 0xa313ccd0
   symbol_id: 0x761f292f
   symbol_id: 0xef7ad117
   symbol_id: 0x4568ff8f
@@ -551359,7 +551300,6 @@ interface {
   symbol_id: 0x1ce15a0c
   symbol_id: 0x64cdb186
   symbol_id: 0xd7fa0501
-  symbol_id: 0xb8afcbc6
   symbol_id: 0xbb309826
   symbol_id: 0xb3b18fc4
   symbol_id: 0x40d6a8c5
