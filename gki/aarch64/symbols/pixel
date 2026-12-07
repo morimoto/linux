@@ -1966,6 +1966,7 @@
   phy_power_on
   phy_set_mode_ext
   phy_set_speed
+  phy_validate
   pidfd_get_task
   pid_task
   pinconf_generic_dt_free_map
