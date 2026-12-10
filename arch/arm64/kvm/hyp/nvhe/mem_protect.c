@@ -1365,9 +1365,9 @@ static int __guest_request_page_transition(u64 ipa, kvm_pte_t *__pte, u64 *__nr_
 	/*
 	 * Walker reached data.max_ptes or a non-physically-contiguous mapping.
 	 * Proceed with the current valid region. The guest will have to issue a new call for the
-	 * leftover.
+	 * leftover. Without a region, -ERANGE is the walk refusing an IPA beyond the IPA space.
 	 */
-	if (ret == -ERANGE)
+	if (ret == -ERANGE && data.size)
 		ret = 0;
 	else if (ret)
 		return ret;
@@ -2468,40 +2468,37 @@ static void __guest_set_owner_host(struct pkvm_hyp_vcpu *vcpu, u64 phys, u64 ipa
 static int ___pkvm_check_module_share_guest(struct pkvm_hyp_vcpu *vcpu, u64 phys, u64 ipa, u64 size)
 {
 	struct pkvm_hyp_vm *vm = pkvm_hyp_vcpu_to_hyp_vm(vcpu);
+	int ret;
 
-	if (___host_check_page_state_range(phys, size, PKVM_NOPAGE | PKVM_MODULE_OWNED_PAGE,
-					   HOST_CHECK_IS_MEMORY))
-		return -EFAULT;
+	ret = ___host_check_page_state_range(phys, size,
+					     PKVM_NOPAGE | PKVM_MODULE_OWNED_PAGE,
+					     HOST_CHECK_IS_MEMORY);
+	if (ret)
+		return ret;
 
-	if (__guest_check_page_state_range(vcpu, ipa, size, PKVM_NOPAGE | PKVM_ACCEPT_MODULE_OWNED))
-		return -EFAULT;
+	ret = __guest_check_page_state_range(vcpu, ipa, size,
+					     PKVM_NOPAGE | PKVM_ACCEPT_MODULE_OWNED);
+	if (ret)
+		return ret;
 
-	if (module_guest_accept_module_owned_share(phys, ipa, size, vm))
-		return -EFAULT;
-
-	return 0;
-}
-
-static void ___pkvm_do_module_share_guest(struct pkvm_hyp_vcpu *vcpu, u64 phys, u64 ipa, u64 size)
-{
-	enum kvm_pgtable_prot prot = pkvm_mkstate(KVM_PGTABLE_PROT_RWX, PKVM_PAGE_SHARED_BORROWED);
-	struct pkvm_hyp_vm *vm = pkvm_hyp_vcpu_to_hyp_vm(vcpu);
-
-	WARN_ON(kvm_pgtable_stage2_map(&vm->pgt, ipa, size, phys, prot,
-				       &vcpu->vcpu.arch.stage2_mc, 0));
-	__host_update_page_state(phys, size, PKVM_MODULE_SHARED_OWNED_PAGE);
+	return module_guest_accept_module_owned_share(phys, ipa, size, vm);
 }
 
 static int ___pkvm_module_share_guest(u64 pfn, u64 gfn, u64 nr_pages, struct pkvm_hyp_vcpu *vcpu)
 {
+	enum kvm_pgtable_prot prot = pkvm_mkstate(KVM_PGTABLE_PROT_RWX, PKVM_PAGE_SHARED_BORROWED);
+	struct pkvm_hyp_vm *vm = pkvm_hyp_vcpu_to_hyp_vm(vcpu);
 	u64 size = nr_pages * PAGE_SIZE;
 	u64 phys = hyp_pfn_to_phys(pfn);
 	u64 ipa = hyp_pfn_to_phys(gfn);
 	int ret;
 
 	ret = ___pkvm_check_module_share_guest(vcpu, phys, ipa, size);
-	if (!ret)
-		___pkvm_do_module_share_guest(vcpu, phys, ipa, size);
+	if (!ret) {
+		__host_update_page_state(phys, size, PKVM_MODULE_SHARED_OWNED_PAGE);
+		WARN_ON(kvm_pgtable_stage2_map(&vm->pgt, ipa, size, phys, prot,
+					       &vcpu->vcpu.arch.stage2_mc, 0));
+	}
 
 	return ret;
 }
@@ -2580,29 +2577,48 @@ static int __copy_hyp_ppages(struct pkvm_hyp_vcpu *vcpu)
 
 static int ___pkvm_module_share_guest_sglist(struct pkvm_hyp_vcpu *vcpu)
 {
+	struct pkvm_hyp_vm *vm = pkvm_hyp_vcpu_to_hyp_vm(vcpu);
 	struct kvm_hyp_pinned_page *ppage = hyp_ppages;
+	int ret;
 
 	for_each_hyp_ppage(ppage) {
 		u64 phys = hyp_pfn_to_phys(ppage->pfn);
 		u64 ipa = hyp_pfn_to_phys(ppage->gfn);
 		u64 size;
 
-		if (check_shl_overflow(PAGE_SIZE, ppage->order, &size))
-			return -EINVAL;
+		if (check_shl_overflow(PAGE_SIZE, ppage->order, &size)) {
+			ret = -EINVAL;
+			goto fail;
+		}
 
-		if (___pkvm_check_module_share_guest(vcpu, phys, ipa, size))
-			return -EFAULT;
+		ret = ___pkvm_check_module_share_guest(vcpu, phys, ipa, size);
+		if (ret)
+			goto fail;
+
+		__host_update_page_state(phys, size, PKVM_MODULE_SHARED_OWNED_PAGE);
 	}
 
 	for_each_hyp_ppage(ppage) {
 		u64 phys = hyp_pfn_to_phys(ppage->pfn);
 		u64 ipa = hyp_pfn_to_phys(ppage->gfn);
 		u64 size = PAGE_SIZE << ppage->order;
+		enum kvm_pgtable_prot prot = pkvm_mkstate(
+			KVM_PGTABLE_PROT_RWX, PKVM_PAGE_SHARED_BORROWED);
 
-		___pkvm_do_module_share_guest(vcpu, phys, ipa, size);
+		WARN_ON(kvm_pgtable_stage2_map(&vm->pgt, ipa, size, phys, prot,
+					       &vcpu->vcpu.arch.stage2_mc, 0));
 	}
 
 	return 0;
+
+fail:
+	while (ppage-- != hyp_ppages) {
+		u64 phys = hyp_pfn_to_phys(ppage->pfn);
+		u64 size = PAGE_SIZE << ppage->order;
+
+		__host_update_page_state(phys, size, PKVM_MODULE_OWNED_PAGE);
+	}
+	return ret;
 }
 
 int __pkvm_host_donate_sglist_guest(struct pkvm_hyp_vcpu *vcpu)
@@ -2632,11 +2648,8 @@ int __pkvm_host_donate_sglist_guest(struct pkvm_hyp_vcpu *vcpu)
 		ret = ___host_check_page_state_range(phys, size, PKVM_PAGE_OWNED,
 						     HOST_CHECK_NULL_REFCNT |
 						     HOST_CHECK_IS_MEMORY);
-		if (ret) {
-			if (ret == -EPERM)
-				ret = ___pkvm_module_share_guest_sglist(vcpu);
-			goto unlock;
-		}
+		if (ret)
+			goto err_page_state;
 
 		ret = __guest_check_page_state_range(vcpu, ipa, size, PKVM_NOPAGE);
 		if (ret)
@@ -2666,8 +2679,11 @@ unlock:
 
 	return ret;
 err_page_state:
-	if (ppage == hyp_ppages)
+	if (ppage == hyp_ppages) {
+		if (ret == -EPERM)
+			ret = ___pkvm_module_share_guest_sglist(vcpu);
 		goto unlock;
+	}
 
 	__host_stage2_set_owner_complete(PKVM_ID_GUEST, 0);
 	while (ppage-- != hyp_ppages) {

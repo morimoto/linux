@@ -1259,17 +1259,6 @@ static int ra_data_block(struct inode *inode, pgoff_t index)
 	}
 	f2fs_up_read(&F2FS_I(inode)->i_sem);
 
-	f2fs_down_read(&F2FS_I(inode)->i_sem);
-	if (f2fs_is_cow_file(inode)) {
-		atomic_inode = igrab(F2FS_I(inode)->atomic_inode);
-		if (!atomic_inode) {
-			f2fs_up_read(&F2FS_I(inode)->i_sem);
-			return -EBUSY;
-		}
-		mapping = atomic_inode->i_mapping;
-	}
-	f2fs_up_read(&F2FS_I(inode)->i_sem);
-
 	page = f2fs_grab_cache_page(mapping, index, true);
 	if (!page) {
 		err = -ENOMEM;
@@ -1379,17 +1368,6 @@ static int move_data_block(struct inode *inode, block_t bidx,
 						      off, &err, &bypass);
 	if (bypass)
 		return err;
-
-	f2fs_down_read(&F2FS_I(inode)->i_sem);
-	if (f2fs_is_cow_file(inode)) {
-		atomic_inode = igrab(F2FS_I(inode)->atomic_inode);
-		if (!atomic_inode) {
-			f2fs_up_read(&F2FS_I(inode)->i_sem);
-			return -EBUSY;
-		}
-		mapping = atomic_inode->i_mapping;
-	}
-	f2fs_up_read(&F2FS_I(inode)->i_sem);
 
 	f2fs_down_read(&F2FS_I(inode)->i_sem);
 	if (f2fs_is_cow_file(inode)) {
@@ -2339,6 +2317,7 @@ static void update_fs_metadata(struct f2fs_sb_info *sbi, int secs)
 	SM_I(sbi)->segment_count = (int)SM_I(sbi)->segment_count + segs;
 	MAIN_SEGS(sbi) = (int)MAIN_SEGS(sbi) + segs;
 	MAIN_SECS(sbi) += secs;
+	f2fs_adjust_pinned_area_boundary(sbi);
 	FREE_I(sbi)->free_sections = (int)FREE_I(sbi)->free_sections + secs;
 	FREE_I(sbi)->free_segments = (int)FREE_I(sbi)->free_segments + segs;
 	F2FS_CKPT(sbi)->user_block_count = cpu_to_le64(user_block_count + blks);
@@ -2365,7 +2344,7 @@ int f2fs_resize_fs(struct file *filp, __u64 block_count)
 	struct f2fs_lock_context lc;
 	struct f2fs_lock_context glc;
 	struct f2fs_lock_context clc;
-	unsigned int secs;
+	unsigned int secs, old_tail;
 	int err = 0;
 	__u32 rem;
 
@@ -2474,6 +2453,8 @@ out_drop_write:
 		goto recover_out;
 	}
 
+	old_tail = F2FS_OPTION(sbi).resizable_tail_secno;
+	F2FS_OPTION(sbi).resizable_tail_secno -= min(old_tail, secs);
 	update_fs_metadata(sbi, -secs);
 	clear_sbi_flag(sbi, SBI_IS_RESIZEFS);
 	set_sbi_flag(sbi, SBI_IS_DIRTY);
@@ -2481,6 +2462,7 @@ out_drop_write:
 	stat_inc_cp_call_count(sbi, TOTAL_CALL);
 	err = f2fs_write_checkpoint(sbi, &cpc);
 	if (err) {
+		F2FS_OPTION(sbi).resizable_tail_secno = old_tail;
 		update_fs_metadata(sbi, secs);
 		update_sb_metadata(sbi, secs);
 		f2fs_commit_super(sbi, false);

@@ -94,9 +94,6 @@ DECLARE_HOOK(android_vh_mem_cgroup_css_online,
 DECLARE_HOOK(android_vh_mem_cgroup_css_offline,
 	TP_PROTO(struct cgroup_subsys_state *css, struct mem_cgroup *memcg),
 	TP_ARGS(css, memcg));
-DECLARE_HOOK(android_vh_mem_cgroup_handle_over_high,
-	TP_PROTO(bool *record_psi),
-	TP_ARGS(record_psi));
 DECLARE_HOOK(android_vh_io_statistics,
 	TP_PROTO(struct address_space *mapping, unsigned int index,
 		unsigned int nr_page, bool read, bool direct),
@@ -276,6 +273,9 @@ DECLARE_HOOK(android_vh_process_madvise,
 DECLARE_HOOK(android_vh_count_workingset_refault,
 	TP_PROTO(struct folio *folio),
 	TP_ARGS(folio));
+DECLARE_HOOK(android_vh_workingset_memcg_refault_skip_account,
+	TP_PROTO(struct folio *folio, struct lruvec *lruvec, bool *skip),
+	TP_ARGS(folio, lruvec, skip));
 DECLARE_HOOK(android_vh_ra_tuning_max_page,
 	TP_PROTO(struct readahead_control *ractl, unsigned long *max_page),
 	TP_ARGS(ractl, max_page));
@@ -894,6 +894,10 @@ DECLARE_HOOK(android_vh_override_exec_folio_order,
 DECLARE_HOOK(android_vh_unlock_mmap_bypass,
 	TP_PROTO(struct vm_fault *vmf, struct file *fpin, bool *bypass),
 	TP_ARGS(vmf, fpin, bypass));
+struct shrink_control;
+DECLARE_HOOK(android_vh_count_shadow_nodes,
+	TP_PROTO(struct shrink_control *sc, unsigned long *pages),
+	TP_ARGS(sc, pages));
 #endif /* _TRACE_HOOK_MM_H */
 
 /* This part must be outside protection */
