@@ -159,6 +159,8 @@
   __tracepoint_android_vh_tune_swappiness
   __traceiter_android_vh_async_psi_bypass
   __tracepoint_android_vh_async_psi_bypass
+  __tracepoint_android_vh_psi_group
+  __traceiter_android_vh_psi_group
   __traceiter_android_rvh_vmalloc_node_bypass
   __tracepoint_android_rvh_vmalloc_node_bypass
   __traceiter_android_rvh_vfree_bypass
@@ -217,6 +219,7 @@
   errseq_set
   filemap_invalidate_inode
   iov_iter_folio_queue
+  ufshcd_mcq_poll_n_cqe_lock
   mempool_init_noprof
   netfs_write_subrequest_terminated
   __filemap_set_wb_err
@@ -325,6 +328,8 @@
   __traceiter_android_vh_f2fs_create
   __tracepoint_android_vh_io_statistics
   __traceiter_android_vh_io_statistics
+  __traceiter_android_vh_dd_dispatch_request_bypass
+  __tracepoint_android_vh_dd_dispatch_request_bypass
   wb_wakeup
   redirty_tail_locked
   bdi_list
@@ -521,6 +526,8 @@
   __traceiter_android_rvh_blk_mq_get_tag
   __tracepoint_android_rvh_io_schedule_prepare
   __traceiter_android_rvh_io_schedule_prepare
+  __traceiter_android_vh_freeze_whether_wake
+  __tracepoint_android_vh_freeze_whether_wake
   blk_mq_queue_inflight
   scsi_device_from_queue
   blk_mq_quiesce_queue_nowait
@@ -534,3 +541,5 @@
   percpu_ref_exit
   wbt_disable_default
   wbt_enable_default
+  usb_mon_register
+  usb_mon_deregister

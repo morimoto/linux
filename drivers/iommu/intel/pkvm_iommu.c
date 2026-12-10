@@ -92,6 +92,7 @@ int __init pkvm_host_prepare_iommu(void)
 
 	pkvm_sym(intel_iommu_sm) = intel_iommu_sm;
 	pkvm_sym(intel_iommu_superpage) = intel_iommu_superpage;
+	pkvm_sym(intel_iommu_pkvm_use_nested) = intel_iommu_pkvm_use_nested;
 
 	for_each_iommu(iommu, drhd) {
 		struct intel_iommu_info info = {
@@ -144,7 +145,7 @@ int pkvm_context_clear(u64 phys, u8 bus, u8 devfn, struct device_domain_info *in
 }
 
 int pkvm_context_mapping(struct intel_iommu *iommu, struct device_domain_info *info,
-			 u8 bus, u8 devfn, u64 pgd_gpa, u16 did)
+			 u8 bus, u8 devfn, u64 pgd_gpa)
 {
 	union pkvm_hc_data d = { 0 };
 	struct set_lm_ce_data *data = &d.iommu_set_lm_ce.in;
@@ -152,7 +153,6 @@ int pkvm_context_mapping(struct intel_iommu *iommu, struct device_domain_info *i
 
 	data->phys = iommu->reg_phys;
 	data->pgd_gpa = pgd_gpa;
-	data->did = did;
 	data->bus = bus;
 	data->devfn = devfn;
 	data->ats_qdep = info ? info->ats_qdep : 0;
@@ -223,7 +223,7 @@ int pkvm_pasid_table_setup(struct intel_iommu *iommu, struct device_domain_info 
 }
 
 int pkvm_pasid_setup_fl(struct device_domain_info *info, phys_addr_t fsptptr,
-		      u32 pasid, u16 did, int flags)
+			u32 pasid, int flags)
 {
 	union pkvm_hc_data d = { 0 };
 	struct pasid_setup_fl_data *data = &d.iommu_pasid_setup_fl.in;
@@ -234,7 +234,6 @@ int pkvm_pasid_setup_fl(struct device_domain_info *info, phys_addr_t fsptptr,
 	data->fsptptr_gpa = fsptptr;
 	data->pasid = pasid;
 	data->force_snoop = !!(flags & PASID_FLAG_PAGE_SNOOP);
-	data->did = did;
 	data->bus = info->bus;
 	data->devfn = info->devfn;
 	data->ats_qdep = info->ats_qdep;
@@ -261,7 +260,7 @@ int pkvm_pasid_setup_fl(struct device_domain_info *info, phys_addr_t fsptptr,
 }
 
 int pkvm_pasid_setup_sl(struct device_domain_info *info, phys_addr_t ssptptr,
-			u32 pasid, u16 did)
+			u32 pasid)
 {
 	union pkvm_hc_data d = { 0 };
 	struct pasid_setup_sl_data *data = &d.iommu_pasid_setup_sl.in;
@@ -271,7 +270,6 @@ int pkvm_pasid_setup_sl(struct device_domain_info *info, phys_addr_t ssptptr,
 	data->phys = iommu->reg_phys;
 	data->ssptptr_gpa = ssptptr;
 	data->pasid = pasid;
-	data->did = did;
 	data->bus = info->bus;
 	data->devfn = info->devfn;
 	data->ats_qdep = info->ats_qdep;
@@ -327,6 +325,7 @@ int pkvm_alloc_domain(struct device_domain_info *info, struct dmar_domain *domai
 	data->max_addr = domain->max_addr;
 	data->iommu_coherency = domain->iommu_coherency;
 	data->iommu_superpage = domain->iommu_superpage;
+	data->pkvm_nested = domain->pkvm_nested;
 
 	ret = pkvm_hypercall_in(iommu_alloc_domain, &d);
 	if (ret)
@@ -427,6 +426,24 @@ int pkvm_domain_unmap(struct dmar_domain *domain, unsigned long start_pfn, unsig
 	if (ret)
 		pr_err("%s: domain unmap[start_pfn: %lx, last_pfn: %lx] failed (err=%d)\n",
 		       __func__, start_pfn, last_pfn, ret);
+	return ret;
+}
+
+int pkvm_domain_flush(struct dmar_domain *domain, unsigned long start,
+		      unsigned long last, bool ih)
+{
+	u64 pgd_gpa = 0;
+	int ret;
+
+	if (!domain)
+		return -EINVAL;
+
+	pgd_gpa = virt_to_phys(domain->pgd);
+
+	ret = pkvm_hypercall(iommu_domain_flush, pgd_gpa, start, last, ih);
+	if (ret)
+		pr_err("%s: domain[pgd_pa: %llx] flush[start: %lx, last: %lx] failed (err=%d)\n",
+		       __func__, pgd_gpa, start, last, ret);
 	return ret;
 }
 

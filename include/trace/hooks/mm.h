@@ -215,6 +215,10 @@ DECLARE_HOOK(android_vh_alloc_pages_failure_bypass,
 DECLARE_HOOK(android_vh_kmalloc_large_alloced,
 	TP_PROTO(struct folio *folio, unsigned int order, gfp_t flags),
 	TP_ARGS(folio, order, flags));
+struct shrink_control;
+DECLARE_HOOK(android_vh_count_shadow_nodes,
+	TP_PROTO(struct shrink_control *sc, unsigned long *pages),
+	TP_ARGS(sc, pages));
 DECLARE_HOOK(android_vh_count_workingset_refault,
 	TP_PROTO(struct folio *folio),
 	TP_ARGS(folio));
@@ -470,6 +474,9 @@ DECLARE_HOOK(android_vh_spec_promote_folio,
 DECLARE_HOOK(android_vh_workingset_active,
 	TP_PROTO(struct folio *folio),
 	TP_ARGS(folio));
+DECLARE_HOOK(android_vh_workingset_memcg_refault_skip_account,
+	TP_PROTO(struct folio *folio, struct lruvec *lruvec, bool *skip),
+	TP_ARGS(folio, lruvec, skip));
 DECLARE_HOOK(android_vh_filemap_fault_start,
 	TP_PROTO(struct file *file, pgoff_t pgoff),
 	TP_ARGS(file, pgoff));

@@ -39,6 +39,7 @@
 #endif
 
 #include "atomic.c"
+#include "atomic_ext.c"
 #include "auxiliary.c"
 #include "barrier.c"
 #include "binder.c"
@@ -65,7 +66,9 @@
 #include "fs.c"
 #include "interrupt.c"
 #include "io.c"
+#include "iommu.c"
 #include "jump_label.c"
+#include "kfifo.c"
 #include "kunit.c"
 #include "maple_tree.c"
 #include "mm.c"
@@ -90,6 +93,7 @@
 #include "signal.c"
 #include "slab.c"
 #include "spinlock.c"
+#include "srcu.c"
 #include "sync.c"
 #include "task.c"
 #include "time.c"

@@ -5,7 +5,7 @@
 //! Provides knobs for Rust ashmem.
 
 use crate::{ashmem_range, IGNORE_UNSET_PROT_EXEC, IGNORE_UNSET_PROT_READ};
-use core::{marker::PhantomData, sync::atomic::Ordering};
+use core::marker::PhantomData;
 use kernel::{
     c_str,
     error::to_result,
@@ -13,6 +13,7 @@ use kernel::{
     iov::{IovIterDest, IovIterSource},
     miscdevice::{MiscDevice, MiscDeviceOptions, MiscDeviceRegistration},
     prelude::*,
+    sync::atomic::Relaxed,
 };
 
 fn kstrtobool(kstr: &CStr) -> Result<bool> {
@@ -48,19 +49,12 @@ impl<T: AshmemToggle> MiscDevice for AshmemToggleMisc<T> {
         Ok(())
     }
     fn read_iter(mut kiocb: Kiocb<'_, Self::File>, iov: &mut IovIterDest<'_>) -> Result<usize> {
-        if kiocb.ki_pos() != 0 {
-            return Ok(0);
-        }
-
         let data = match T::get() {
             false => b"0\n",
             true => b"1\n",
         };
 
-        // You better give me a buffer with space for at least two bytes.
-        iov.copy_to_iter(data);
-        *kiocb.ki_pos_mut() = 2;
-        Ok(2)
+        iov.simple_read_from_buffer(kiocb.ki_pos_mut(), data)
     }
     fn write_iter(_kiocb: Kiocb<'_, Self::File>, iov: &mut IovIterSource<'_>) -> Result<usize> {
         let mut data = [0; 16];
@@ -89,11 +83,11 @@ pub(crate) struct AshmemToggleRead;
 impl AshmemToggle for AshmemToggleRead {
     const NAME: &'static CStr = c_str!("ashmem_ignore_unset_prot_read");
     fn set(enabled: bool) -> Result<()> {
-        IGNORE_UNSET_PROT_READ.store(enabled, Ordering::Relaxed);
+        IGNORE_UNSET_PROT_READ.store(enabled, Relaxed);
         Ok(())
     }
     fn get() -> bool {
-        IGNORE_UNSET_PROT_READ.load(Ordering::Relaxed)
+        IGNORE_UNSET_PROT_READ.load(Relaxed)
     }
 }
 
@@ -102,10 +96,10 @@ pub(crate) struct AshmemToggleExec;
 impl AshmemToggle for AshmemToggleExec {
     const NAME: &'static CStr = c_str!("ashmem_ignore_unset_prot_exec");
     fn set(enabled: bool) -> Result<()> {
-        IGNORE_UNSET_PROT_EXEC.store(enabled, Ordering::Relaxed);
+        IGNORE_UNSET_PROT_EXEC.store(enabled, Relaxed);
         Ok(())
     }
     fn get() -> bool {
-        IGNORE_UNSET_PROT_EXEC.load(Ordering::Relaxed)
+        IGNORE_UNSET_PROT_EXEC.load(Relaxed)
     }
 }

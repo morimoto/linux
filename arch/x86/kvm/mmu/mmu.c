@@ -1634,24 +1634,41 @@ static bool __kvm_rmap_zap_gfn_range(struct kvm *kvm,
 				 start, end - 1, can_yield, true, flush);
 }
 #ifdef CONFIG_PKVM_X86
-static bool __pkvm_unmap_gfn_range(struct kvm *kvm, gfn_t start, gfn_t end)
+static bool __pkvm_unmap_gfn_range(struct kvm *kvm, gfn_t start, gfn_t end,
+				   bool can_yield)
 {
-	struct pkvm_mapping *m;
-
 	lockdep_assert_held_write(&kvm->mmu_lock);
 
 	if (pkvm_is_protected_vm(kvm))
 		return false;
 
-	for_each_pkvm_mapping(kvm, start, end, m) {
-		int err = pkvm_hypercall(vm_mmu_unmap, kvm->arch.pkvm.handle,
-					 m->gfn << PAGE_SHIFT,
-					 m->nr_pages << PAGE_SHIFT);
+	while (start < end) {
+		struct pkvm_mapping *m;
+		int err;
+
+		/*
+		 * Since mmu_lock may be dropped when yielding, the interval tree
+		 * may be rebuilt between iterations. To walk the range safely,
+		 * retrieve the first mapping in the remaining range anew on every
+		 * iteration, rather than use for_each_pkvm_mapping().
+		 */
+		m = pkvm_mapping_iter_first(&kvm->arch.pkvm.mappings, start, end - 1);
+		if (!m)
+			break;
+
+		err = pkvm_hypercall(vm_mmu_unmap, kvm->arch.pkvm.handle,
+				     m->gfn << PAGE_SHIFT,
+				     m->nr_pages << PAGE_SHIFT);
 		WARN_ONCE(err, "pkvm unmap gfn[%llx..%llx] failed, err = %d\n",
 			  m->gfn, m->gfn + m->nr_pages, err);
 
+		start = m->gfn + m->nr_pages;
+
 		pkvm_mapping_remove(m, &kvm->arch.pkvm.mappings);
 		kfree(m);
+
+		if (can_yield && start < end)
+			cond_resched_rwlock_write(&kvm->mmu_lock);
 	}
 
 	/* pKVM itself always flushes TLB on unmap */
@@ -1660,7 +1677,8 @@ static bool __pkvm_unmap_gfn_range(struct kvm *kvm, gfn_t start, gfn_t end)
 
 static bool pkvm_unmap_gfn_range(struct kvm *kvm, struct kvm_gfn_range *range)
 {
-	return __pkvm_unmap_gfn_range(kvm, range->start, range->end);
+	return __pkvm_unmap_gfn_range(kvm, range->start, range->end,
+				      range->may_block);
 }
 
 static bool pkvm_age_gfn_range(struct kvm *kvm, struct kvm_gfn_range *range,
@@ -2533,13 +2551,15 @@ static struct kvm_mmu_page *kvm_mmu_get_child_sp(struct kvm_vcpu *vcpu,
 						 u64 *sptep, gfn_t gfn,
 						 bool direct, unsigned int access)
 {
-	union kvm_mmu_page_role role;
+	union kvm_mmu_page_role role = kvm_mmu_child_role(sptep, direct, access);
 
-	if (is_shadow_present_pte(*sptep) && !is_large_pte(*sptep) &&
-	    spte_to_child_sp(*sptep) && spte_to_child_sp(*sptep)->gfn == gfn)
+	if (is_shadow_present_pte(*sptep) &&
+	    !is_large_pte(*sptep) &&
+	    spte_to_child_sp(*sptep) &&
+	    spte_to_child_sp(*sptep)->gfn == gfn &&
+	    spte_to_child_sp(*sptep)->role.word == role.word)
 		return ERR_PTR(-EEXIST);
 
-	role = kvm_mmu_child_role(sptep, direct, access);
 	return kvm_mmu_get_shadow_page(vcpu, gfn, role);
 }
 
@@ -7417,13 +7437,19 @@ restart:
 		sp = sptep_to_sp(sptep);
 
 		/*
-		 * We cannot do huge page mapping for indirect shadow pages,
-		 * which are found on the last rmap (level = 1) when not using
-		 * tdp; such shadow pages are synced with the page table in
-		 * the guest, and the guest page table is using 4K page size
-		 * mapping if the indirect sp has level = 1.
+		 * Direct shadow page can be replaced by a hugepage if the host
+		 * mapping level allows it and the memslot maps all of the host
+		 * hugepage.  Note!  If the memslot maps only part of the
+		 * hugepage, sp->gfn may be below slot->base_gfn, and querying
+		 * the max mapping level would cause an out-of-bounds lpage_info
+		 * access.  So the gfn bounds check *must* be done first.
+		 *
+		 * Indirect shadow pages are created when the guest page tables
+		 * are using 4K pages.  Since the host mapping is always
+		 * constrained by the page size in the guest, indirect shadow
+		 * pages are never collapsible.
 		 */
-		if (sp->role.direct &&
+		if (sp->role.direct && is_gfn_in_memslot(slot, sp->gfn) &&
 		    sp->role.level < kvm_mmu_max_mapping_level(kvm, NULL, slot, sp->gfn)) {
 			kvm_zap_one_rmap_spte(kvm, rmap_head, sptep);
 
@@ -7506,7 +7532,7 @@ static void kvm_mmu_zap_all(struct kvm *kvm)
 #ifdef CONFIG_PKVM_X86
 	if (enable_pkvm) {
 		write_lock(&kvm->mmu_lock);
-		__pkvm_unmap_gfn_range(kvm, 0, U64_MAX);
+		__pkvm_unmap_gfn_range(kvm, 0, U64_MAX, true);
 		write_unlock(&kvm->mmu_lock);
 		return;
 	}

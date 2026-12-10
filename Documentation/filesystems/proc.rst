@@ -553,7 +553,7 @@ otherwise.
 kernel flags associated with the particular virtual memory area in two letter
 encoded manner. The codes are the following:
 
-    ==    =======================================
+    ==    =============================================================
     rd    readable
     wr    writeable
     ex    executable
@@ -580,6 +580,7 @@ encoded manner. The codes are the following:
     sd    soft dirty flag
     mm    mixed map area
     hg    huge page advise flag
+    sp    page table sharing area
     nh    no huge page advise flag
     mg    mergeable advise flag
     bt    arm64 BTI guarded page
@@ -591,7 +592,8 @@ encoded manner. The codes are the following:
     sl    sealed
     lf    lock on fault pages
     dp    always lazily freeable mapping
-    ==    =======================================
+    gu    maybe contains guard regions (if not set, definitely doesn't)
+    ==    =============================================================
 
 Note that there is no guarantee that every flag and associated mnemonic will
 be present in all further kernel releases. Things get changed, the flags may

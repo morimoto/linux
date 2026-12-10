@@ -678,6 +678,11 @@ struct dmar_domain {
 	u8 iotlb_sync_map:1;		/* Need to flush IOTLB cache or write
 					 * buffer when creating mappings.
 					 */
+#if defined(CONFIG_PKVM_INTEL) && !defined(__PKVM_HYP__)
+	u8 pkvm_nested:1;		/* pKVM hypervisor uses nested
+					 * translation for this domain.
+					 */
+#endif
 
 #ifndef __PKVM_HYP__
 	spinlock_t lock;		/* Protect device tracking lists */
@@ -731,10 +736,11 @@ struct dmar_domain {
 			struct mmu_notifier notifier;
 		};
 	};
+#endif
 
 	struct iommu_domain domain;	/* generic domain data structure for
 					   iommu core */
-#else
+#ifdef __PKVM_HYP__
 	/* virtual address */
 	struct dma_pte	*pgd;
 	/* max guest address width */
@@ -752,7 +758,15 @@ struct dmar_domain {
 
 	atomic_t refcount;
 	unsigned int index;
+	/* pKVM equivalent of the host's iommu_array, indexed by iommu->idx. */
+	struct iommu_domain_info iommu_info[PKVM_MAX_IOMMU_NUM];
 	struct pkvm_memcache mc;
+
+	/* parent page table which the user domain is nested on */
+	struct dmar_domain *s2_domain;
+	/* page table attributes */
+	struct iommu_hwpt_vtd_s1 s1_cfg;
+
 	/*
 	 * Lock to protect the mapping operations
 	 * on this domain.
@@ -762,8 +776,22 @@ struct dmar_domain {
 	struct qi_batch _qi_batch;		/* domain->qi_batch = &domain->_qi_batch */
 
 	struct hlist_node hnode;
-#endif /* !__PKVM_HYP__ */
+#endif /* __PKVM_HYP__ */
 };
+
+#ifndef __PKVM_HYP__
+#ifdef CONFIG_PKVM_INTEL
+static inline bool domain_pkvm_nested(struct dmar_domain *domain)
+{
+	return domain->pkvm_nested;
+}
+#else
+static inline bool domain_pkvm_nested(struct dmar_domain *domain)
+{
+	return false;
+}
+#endif
+#endif
 
 /*
  * In theory, the VT-d 4.0 spec can support up to 2 ^ 16 counters.
@@ -869,6 +897,7 @@ struct intel_iommu {
 	u64		virta; /* Virtual IRTA register */
 	struct irte	*ir_table; /* VA of hypervisor-protected interrupt remapping table */
 	int		seq_id;	/* sequence id of the iommu */
+	unsigned int	idx;	/* index in the hypervisor's iommu array */
 	int		agaw; /* agaw of this iommu */
 	int		msagaw; /* max sagaw of this iommu */
 	struct q_inval  _qi;    /* Queued invalidation info */
@@ -894,6 +923,9 @@ struct intel_iommu {
 	 */
 	void		*donation_page;
 	pkvm_spinlock_t lock;
+
+	pkvm_spinlock_t did_lock;
+	DECLARE_BITMAP(did_map, PKVM_MAX_DOMAIN_NUM);
 };
 
 /*
@@ -1043,8 +1075,16 @@ static inline struct dmar_domain *to_dmar_domain(struct iommu_domain *dom)
 static inline u16
 domain_id_iommu(struct dmar_domain *domain, struct intel_iommu *iommu)
 {
-	struct iommu_domain_info *info =
-			xa_load(&domain->iommu_array, iommu->seq_id);
+	struct iommu_domain_info *info;
+
+	/*
+	 * Under pKVM, the hypervisor owns domain IDs and the host doesn't
+	 * track them.
+	 */
+	if (pkvm_enabled())
+		return 0;
+
+	info = xa_load(&domain->iommu_array, iommu->seq_id);
 
 	return info->did;
 }
@@ -1617,7 +1657,13 @@ void intel_iommu_disable_iopf(struct device *dev);
 static inline int iopf_for_domain_set(struct iommu_domain *domain,
 				      struct device *dev)
 {
+	struct device_domain_info *info = dev_iommu_priv_get(dev);
+
 	if (!domain || !domain->iopf_handler)
+		return 0;
+
+	/* SVA with non-IOMMU/PRI IOPF handling is allowed. */
+	if (domain->type == IOMMU_DOMAIN_SVA && !info->pri_supported)
 		return 0;
 
 	return intel_iommu_enable_iopf(dev);
@@ -1626,7 +1672,12 @@ static inline int iopf_for_domain_set(struct iommu_domain *domain,
 static inline void iopf_for_domain_remove(struct iommu_domain *domain,
 					  struct device *dev)
 {
+	struct device_domain_info *info = dev_iommu_priv_get(dev);
+
 	if (!domain || !domain->iopf_handler)
+		return;
+
+	if (domain->type == IOMMU_DOMAIN_SVA && !info->pri_supported)
 		return;
 
 	intel_iommu_disable_iopf(dev);
@@ -1700,6 +1751,10 @@ static inline bool intel_domain_is_ss_paging(struct dmar_domain *domain)
 	return domain->domain.ops == &intel_ss_paging_domain_ops;
 }
 #endif /* !__PKVM_HYP__ */
+
+#ifdef CONFIG_PKVM_INTEL
+extern bool intel_iommu_pkvm_use_nested;
+#endif
 
 #ifdef CONFIG_INTEL_IOMMU
 extern int intel_iommu_sm;

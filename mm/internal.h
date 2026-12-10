@@ -13,6 +13,7 @@
 #include <linux/mm_inline.h>
 #include <linux/pagemap.h>
 #include <linux/pagewalk.h>
+#include <linux/ptshare.h>
 #include <linux/rmap.h>
 #include <linux/swap.h>
 #include <linux/swapops.h>
@@ -437,6 +438,7 @@ static inline vm_fault_t vmf_anon_prepare(struct vm_fault *vmf)
 }
 
 vm_fault_t do_swap_page(struct vm_fault *vmf);
+vm_fault_t handle_pte_fault(struct vm_fault *vmf);
 void folio_rotate_reclaimable(struct folio *folio);
 bool __folio_end_writeback(struct folio *folio);
 void deactivate_file_folio(struct folio *folio);
@@ -1136,11 +1138,20 @@ static inline struct file *maybe_unlock_mmap_for_io(struct vm_fault *vmf,
 	return fpin;
 }
 
+static inline bool fault_drops_lock(vm_fault_t ret, unsigned int flags)
+{
+	return (ret & VM_FAULT_COMPLETED) ||
+	       ((ret & VM_FAULT_RETRY) &&
+		!(flags & FAULT_FLAG_RETRY_NOWAIT));
+}
+
 static inline bool vma_supports_mlock(const struct vm_area_struct *vma)
 {
 	if (vma->vm_flags & (VM_SPECIAL | VM_DROPPABLE))
 		return false;
 	if (vma_is_dax(vma) || is_vm_hugetlb_page(vma))
+		return false;
+	if (vma_is_ptshare_client(vma))
 		return false;
 	return vma != get_gate_vma(current->mm);
 }
@@ -1663,5 +1674,16 @@ static inline bool reclaim_pt_is_enabled(unsigned long start, unsigned long end,
 
 void dup_mm_exe_file(struct mm_struct *mm, struct mm_struct *oldmm);
 int dup_mmap(struct mm_struct *mm, struct mm_struct *oldmm);
+
+/* memcontrol.c */
+#ifdef CONFIG_MEMCG
+void mod_lruvec_state_memcg_only(struct lruvec *lruvec,
+				 enum node_stat_item idx, int val);
+#else
+static inline void mod_lruvec_state_memcg_only(struct lruvec *lruvec,
+					       enum node_stat_item idx, int val)
+{
+}
+#endif /* CONFIG_MEMCG */
 
 #endif	/* __MM_INTERNAL_H */

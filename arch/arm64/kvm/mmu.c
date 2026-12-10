@@ -1506,6 +1506,11 @@ static void sanitise_mte_tags(struct kvm *kvm, kvm_pfn_t pfn,
 	if (!kvm_has_mte(kvm))
 		return;
 
+	if (is_zero_pfn(pfn)) {
+		WARN_ON_ONCE(nr_pages != 1);
+		return;
+	}
+
 	if (folio_test_hugetlb(folio)) {
 		/* Hugetlb has MTE flags set on head page only */
 		if (folio_try_hugetlb_mte_tagging(folio)) {
@@ -1562,21 +1567,12 @@ static int __init early_pkvm_prefault_cfg(char *buf)
 }
 early_param("kvm-arm.protected_prefault", early_pkvm_prefault_cfg);
 
-static void remove_ppage(struct kvm *kvm, struct kvm_pinned_page *ppage)
-{
-	if (WARN_ON(!ppage->slot->arch.pkvm_pf_count))
-		return;
-	kvm_pinned_pages_remove(ppage, &kvm->arch.pkvm.pinned_pages);
-	ppage->slot->arch.pkvm_pf_count--;
-}
-
 static int insert_ppage(struct kvm *kvm, struct kvm_pinned_page *ppage)
 {
 	if (find_ppage(kvm, ppage->ipa))
 		return -EEXIST;
 
 	kvm_pinned_pages_insert(ppage, &kvm->arch.pkvm.pinned_pages);
-	ppage->slot->arch.pkvm_pf_count++;
 
 	return 0;
 }
@@ -1790,10 +1786,12 @@ err_free_pages:
 }
 
 static int __pkvm_mem_abort_dmabuf(struct kvm_vcpu *vcpu, struct kvm_memory_slot *memslot,
-				   gfn_t gfn, u64 nr_pages, struct list_head *ppages)
+				   gfn_t gfn, long *__nr_pages, struct list_head *ppages)
 {
 	unsigned long hva = gfn_to_hva_memslot_prot(memslot, gfn, NULL);
+	long nr_ppages = 0, nr_pages = *__nr_pages;
 	struct kvm_pinned_page *ppage;
+	struct kvm *kvm = vcpu->kvm;
 	struct file *file;
 	struct page *page;
 	bool writable;
@@ -1802,7 +1800,16 @@ static int __pkvm_mem_abort_dmabuf(struct kvm_vcpu *vcpu, struct kvm_memory_slot
 	if (kvm_is_error_hva(hva))
 		return -EFAULT;
 
-	while (nr_pages--) {
+	while (nr_pages) {
+		read_lock(&kvm->mmu_lock);
+		while (nr_pages && find_ppage(kvm, gfn << PAGE_SHIFT)) {
+			gfn++;
+			nr_pages--;
+		}
+		read_unlock(&kvm->mmu_lock);
+		if (!nr_pages)
+			break;
+
 		pfn = ___kvm_faultin_pfn(memslot, gfn, FOLL_WRITE, &writable, &page, &file);
 		if (is_error_pfn(pfn))
 			return -EFAULT;
@@ -1826,12 +1833,14 @@ static int __pkvm_mem_abort_dmabuf(struct kvm_vcpu *vcpu, struct kvm_memory_slot
 		ppage->pfn = pfn;
 		ppage->ipa = gfn << PAGE_SHIFT;
 		ppage->order = 0;
-		ppage->slot = memslot;
 		list_add_tail(&ppage->list_node, ppages);
 
+		nr_ppages++;
 		gfn++;
-		hva += PAGE_SIZE;
+		nr_pages--;
 	}
+
+	*__nr_pages = nr_ppages;
 
 	return 0;
 }
@@ -1902,7 +1911,6 @@ __pkvm_pages_to_ppages(struct kvm *kvm, struct kvm_memory_slot *memslot, gfn_t g
 		ppage->pfn = pfn;
 		ppage->ipa = ipa;
 		ppage->order = get_order(page_size);
-		ppage->slot = memslot;
 		list_add_tail(&ppage->list_node, ppages);
 		nr_ppages += 1 << ppage->order;
 
@@ -2171,10 +2179,10 @@ static int pkvm_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa, size_t s
 		if (!ret)
 			return ret;
 
-		ret = __pkvm_mem_abort_dmabuf(vcpu, memslot, gfn, nr_pages, &ppages);
+		ret = __pkvm_mem_abort_dmabuf(vcpu, memslot, gfn, &nr_pages, &ppages);
 		if (ret)
 			goto free_ppages;
-		goto topup;
+		goto donation;
 	} else if (ret) {
 		mmap_read_unlock(mm);
 		return ret;
@@ -2186,12 +2194,14 @@ static int pkvm_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa, size_t s
 	if (ret) {
 		unpin_user_pages(pages, nr_pages);
 		goto free_pages;
-	} else if (list_empty(&ppages)) {
+	}
+
+donation:
+	if (list_empty(&ppages)) {
 		ret = 0;
 		goto free_pages;
 	}
 
-topup:
 	ret = __pkvm_topup_stage2_memcache(vcpu, &ppages);
 	if (ret)
 		goto free_ppages;
@@ -2321,7 +2331,7 @@ int __pkvm_pgtable_stage2_split(struct kvm_vcpu *vcpu, phys_addr_t ipa, size_t s
 	if (ret)
 		goto end;
 
-	remove_ppage(kvm, ppage);
+	kvm_pinned_pages_remove(ppage, &kvm->arch.pkvm.pinned_pages);
 	ppage->order = 0;
 	WARN_ON(insert_ppage(kvm, ppage));
 
@@ -2338,7 +2348,6 @@ int __pkvm_pgtable_stage2_split(struct kvm_vcpu *vcpu, phys_addr_t ipa, size_t s
 		ppage->ipa = ipa;
 		ppage->order = 0;
 		ppage->node.rb_right = ppage->node.rb_left = NULL;
-		ppage->slot = memslot;
 		WARN_ON(insert_ppage(kvm, ppage));
 
 		pfn += 1;
@@ -2421,9 +2430,12 @@ static int user_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa,
 	 * Permission faults just need to update the existing leaf entry,
 	 * and so normally don't require allocations from the memcache. The
 	 * only exception to this is when dirty logging is enabled at runtime
-	 * and a write fault needs to collapse a block entry into a table.
+	 * and a fault needs to collapse a block entry into a table.
+	 * Under pKVM a permission fault can also collapse pages into a block,
+	 * which needs a fresh mapping object, and the hypervisor requires the
+	 * min-pages memcache even when the install allocates nothing.
 	 */
-	topup_memcache = !fault_is_perm || (logging_active && write_fault);
+	topup_memcache = !fault_is_perm || logging_active || is_protected_kvm_enabled();
 	ret = prepare_mmu_memcache(vcpu, topup_memcache, &memcache);
 	if (ret)
 		return ret;
@@ -3061,6 +3073,24 @@ void kvm_arch_commit_memory_region(struct kvm *kvm,
 	}
 }
 
+static bool pkvm_memslot_has_pinned_pages(struct kvm *kvm,
+					  const struct kvm_memory_slot *slot)
+{
+	struct rb_root_cached *root = &kvm->arch.pkvm.pinned_pages;
+	phys_addr_t start = slot->base_gfn << PAGE_SHIFT;
+	phys_addr_t end = (slot->base_gfn + slot->npages) << PAGE_SHIFT;
+	bool has_pinned;
+
+	if (!slot->npages)
+		return false;
+
+	read_lock(&kvm->mmu_lock);
+	has_pinned = kvm_pinned_pages_iter_first(root, start, end - 1);
+	read_unlock(&kvm->mmu_lock);
+
+	return has_pinned;
+}
+
 int kvm_arch_prepare_memory_region(struct kvm *kvm,
 				   const struct kvm_memory_slot *old,
 				   struct kvm_memory_slot *new,
@@ -3070,7 +3100,8 @@ int kvm_arch_prepare_memory_region(struct kvm *kvm,
 	int ret = 0;
 
 	if (is_protected_kvm_enabled()) {
-		if (old && kvm_vm_is_protected(kvm) && old->arch.pkvm_pf_count)
+		if (old && kvm_vm_is_protected(kvm) &&
+		    pkvm_memslot_has_pinned_pages(kvm, old))
 			return -EBUSY;
 
 		if (new && kvm_vm_is_protected(kvm) &&
