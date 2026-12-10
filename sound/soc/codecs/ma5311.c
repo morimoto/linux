@@ -1833,7 +1833,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	}
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBC_CFC:
+	case SND_SOC_DAIFMT_BC_FC:
 		dev_dbg(dev, "BCLK and frame clock consumer\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
@@ -1847,7 +1847,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		ma5311->dai_mas_clk_sel = MA5311_LRCK_SCK_CLK_SLAVE_MODE;
 		break;
 
-	case SND_SOC_DAIFMT_CBP_CFP:
+	case SND_SOC_DAIFMT_BP_FP:
 		dev_dbg(dev, "BCLK and frame clock provider\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
