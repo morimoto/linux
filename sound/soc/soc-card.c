@@ -1122,14 +1122,6 @@ probe_end:
 	return ret;
 }
 
-void snd_soc_card_rebind(void)
-{
-	struct snd_soc_card *card, *c;
-
-	list_for_each_entry_safe(card, c, &unbound_list_head, unbound_list)
-		snd_soc_card_bind_call(card);
-}
-
 static void devm_snd_soc_card_bind_release(struct device *dev, void *res)
 {
 	snd_soc_unregister_card(*(struct snd_soc_card **)res);
@@ -1158,11 +1150,19 @@ static int devm_snd_soc_card_bind(struct device *dev, struct snd_soc_card *card)
 	return ret;
 }
 
-int snd_soc_card_bind_call(struct snd_soc_card *card)
+static int snd_soc_card_bind_call(struct snd_soc_card *card)
 {
 	if (card->devres_dev)
 		return devm_snd_soc_card_bind(card->devres_dev, card);
 	return snd_soc_card_bind(card);
+}
+
+void snd_soc_card_rebind(void)
+{
+	struct snd_soc_card *card, *c;
+
+	list_for_each_entry_safe(card, c, &unbound_list_head, unbound_list)
+		snd_soc_card_bind_call(card);
 }
 
 void snd_soc_card_mutex_lock_root(struct snd_soc_card *card)
