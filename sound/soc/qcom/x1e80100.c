@@ -64,11 +64,11 @@ x1e80100_wsa_chmap_kcontrol_data(struct snd_kcontrol *kcontrol, int *idx)
 	struct snd_soc_pcm_runtime *rtd = info->pcm->private_data;
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 
-	*idx = x1e80100_wsa_port_index(cpu_dai->id);
+	*idx = x1e80100_wsa_port_index(snd_soc_dai_id(cpu_dai));
 	if (*idx < 0)
 		return NULL;
 
-	return snd_soc_card_get_drvdata(rtd->card);
+	return snd_soc_card_to_priv(rtd->card);
 }
 
 static int x1e80100_wsa_chmap_ctl_get(struct snd_kcontrol *kcontrol,
@@ -163,13 +163,14 @@ static int x1e80100_add_wsa_chmap_ctls(struct snd_soc_pcm_runtime *rtd,
 
 static int x1e80100_snd_init(struct snd_soc_pcm_runtime *rtd)
 {
-	struct x1e80100_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct x1e80100_snd_data *data = snd_soc_card_to_priv(rtd->card);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 	struct snd_soc_card *card = rtd->card;
 	struct snd_soc_jack *dp_jack = NULL;
+	int dai_id = snd_soc_dai_id(cpu_dai);
 	int dp_pcm_id = 0;
 
-	switch (cpu_dai->id) {
+	switch (dai_id) {
 	case WSA_CODEC_DMA_RX_0:
 	case WSA_CODEC_DMA_RX_1:
 		/*
@@ -193,7 +194,7 @@ static int x1e80100_snd_init(struct snd_soc_pcm_runtime *rtd)
 		dp_jack = &data->dp_jack[dp_pcm_id];
 		break;
 	case DISPLAY_PORT_RX_1 ... DISPLAY_PORT_RX_7:
-		dp_pcm_id = cpu_dai->id - DISPLAY_PORT_RX_1 + 1;
+		dp_pcm_id = dai_id - DISPLAY_PORT_RX_1 + 1;
 		dp_jack = &data->dp_jack[dp_pcm_id];
 		break;
 	default:
@@ -208,10 +209,10 @@ static int x1e80100_snd_init(struct snd_soc_pcm_runtime *rtd)
 
 static void x1e80100_snd_exit(struct snd_soc_pcm_runtime *rtd)
 {
-	struct x1e80100_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct x1e80100_snd_data *data = snd_soc_card_to_priv(rtd->card);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 
-	switch (cpu_dai->id) {
+	switch (snd_soc_dai_id(cpu_dai)) {
 	case DISPLAY_PORT_RX_0:
 	case DISPLAY_PORT_RX_1 ... DISPLAY_PORT_RX_7:
 		return;
@@ -231,9 +232,10 @@ static int x1e80100_be_hw_params_fixup(struct snd_soc_pcm_runtime *rtd,
 						      SNDRV_PCM_HW_PARAM_RATE);
 	struct snd_interval *channels = hw_param_interval(params,
 							  SNDRV_PCM_HW_PARAM_CHANNELS);
+	int dai_id = snd_soc_dai_id(cpu_dai);
 
 	rate->min = rate->max = 48000;
-	switch (cpu_dai->id) {
+	switch (dai_id) {
 	case TX_CODEC_DMA_TX_0:
 	case TX_CODEC_DMA_TX_1:
 	case TX_CODEC_DMA_TX_2:
@@ -293,15 +295,16 @@ static int x1e80100_snd_prepare(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
-	struct x1e80100_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct x1e80100_snd_data *data = snd_soc_card_to_priv(rtd->card);
 	unsigned int channels = substream->runtime->channels;
 	unsigned int rx_slot[X1E80100_WSA_MAX_CHANNELS];
+	int cpu_id = snd_soc_dai_id(cpu_dai);
 	int ret;
 
-	switch (cpu_dai->id) {
+	switch (cpu_id) {
 	case WSA_CODEC_DMA_RX_0:
 	case WSA_CODEC_DMA_RX_1:
-		ret = x1e80100_snd_build_wsa_slots(data, cpu_dai->id,
+		ret = x1e80100_snd_build_wsa_slots(data, cpu_id,
 						   channels, rx_slot);
 		if (ret)
 			return ret;
@@ -315,22 +318,23 @@ static int x1e80100_snd_prepare(struct snd_pcm_substream *substream)
 		break;
 	}
 
-	return qcom_snd_sdw_prepare(substream, &data->stream_prepared[cpu_dai->id]);
+	return qcom_snd_sdw_prepare(substream, &data->stream_prepared[cpu_id]);
 }
 
 static int x1e80100_snd_hw_free(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
-	struct x1e80100_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct x1e80100_snd_data *data = snd_soc_card_to_priv(rtd->card);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
-	int idx = x1e80100_wsa_port_index(cpu_dai->id);
+	int cpu_id = snd_soc_dai_id(cpu_dai);
+	int idx = x1e80100_wsa_port_index(cpu_id);
 
 	if (idx >= 0) {
 		guard(spinlock)(&data->wsa_chmap_lock);
 		data->wsa_prepared[idx] = false;
 	}
 
-	return qcom_snd_sdw_hw_free(substream, &data->stream_prepared[cpu_dai->id]);
+	return qcom_snd_sdw_hw_free(substream, &data->stream_prepared[cpu_id]);
 }
 
 static const struct snd_soc_ops x1e80100_be_ops = {
@@ -355,7 +359,7 @@ static int x1e80100_late_probe(struct snd_soc_card *card)
 		struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 		const char *name;
 
-		switch (cpu_dai->id) {
+		switch (snd_soc_dai_id(cpu_dai)) {
 		case WSA_CODEC_DMA_RX_0:
 			name = "WSA Playback Channel Map";
 			break;
@@ -411,7 +415,7 @@ static int x1e80100_platform_probe(struct platform_device *pdev)
 		data->wsa_channels[i] = 2;
 
 	card_driver->owner = THIS_MODULE;
-	snd_soc_card_set_drvdata(card, data);
+	snd_soc_card_set_priv(card, data);
 
 	ret = qcom_snd_parse_of(card, card_driver);
 	if (ret)

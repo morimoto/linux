@@ -69,15 +69,17 @@ static int lpass_cpu_init_i2sctl_bitfields(struct device *dev,
 static int lpass_cpu_daiops_set_sysclk(struct snd_soc_dai *dai, int clk_id,
 		unsigned int freq, int dir)
 {
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->driver->id);
+	struct snd_soc_dai_driver *dai_driver = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	unsigned int port_id = mi2s_port_id(dai_driver->id);
 
 	int ret;
 
 	ret = clk_set_rate(drvdata->mi2s_osr_clk[port_id], freq);
 	if (ret)
-		dev_err(dai->dev, "error setting mi2s osrclk to %u: %d\n",
-			freq, ret);
+		dev_err(dev, "error setting mi2s osrclk to %u: %d\n", freq, ret);
 
 	return ret;
 }
@@ -99,32 +101,35 @@ static struct clk *lpass_cpu_mi2s_mem_clk(struct lpass_data *drvdata, unsigned i
 static int lpass_cpu_daiops_startup(struct snd_pcm_substream *substream,
 		struct snd_soc_dai *dai)
 {
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->driver->id);
-	struct clk *mem_clk = lpass_cpu_mi2s_mem_clk(drvdata, dai->driver->id);
+	struct snd_soc_dai_driver *dai_driver = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	unsigned int port_id = mi2s_port_id(dai_driver->id);
+	struct clk *mem_clk = lpass_cpu_mi2s_mem_clk(drvdata, dai_driver->id);
 	int ret;
 
 	if (mem_clk) {
 		ret = clk_set_rate(mem_clk, LPASS_CODEC_MEM_HZ_NORMAL);
 		if (ret) {
-			dev_err(dai->dev, "error setting lpm mem clk rate: %d\n", ret);
+			dev_err(dev, "error setting lpm mem clk rate: %d\n", ret);
 			return ret;
 		}
 		ret = clk_prepare_enable(mem_clk);
 		if (ret) {
-			dev_err(dai->dev, "error in enabling lpm mem clk: %d\n", ret);
+			dev_err(dev, "error in enabling lpm mem clk: %d\n", ret);
 			return ret;
 		}
 	}
 
 	ret = clk_prepare_enable(drvdata->mi2s_osr_clk[port_id]);
 	if (ret) {
-		dev_err(dai->dev, "error in enabling mi2s osr clk: %d\n", ret);
+		dev_err(dev, "error in enabling mi2s osr clk: %d\n", ret);
 		goto err_mem_clk;
 	}
 	ret = clk_prepare(drvdata->mi2s_bit_clk[port_id]);
 	if (ret) {
-		dev_err(dai->dev, "error in enabling mi2s bit clk: %d\n", ret);
+		dev_err(dev, "error in enabling mi2s bit clk: %d\n", ret);
 		clk_disable_unprepare(drvdata->mi2s_osr_clk[port_id]);
 		goto err_mem_clk;
 	}
@@ -138,8 +143,11 @@ err_mem_clk:
 static void lpass_cpu_daiops_shutdown(struct snd_pcm_substream *substream,
 		struct snd_soc_dai *dai)
 {
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->driver->id);
+	struct snd_soc_dai_driver *dai_driver = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	unsigned int port_id = mi2s_port_id(dai_driver->id);
 	struct lpass_lpaif *lpaif = drvdata->mi2s_lpaif[port_id];
 	unsigned int intf = drvdata->mi2s_intf[port_id];
 
@@ -166,14 +174,17 @@ static void lpass_cpu_daiops_shutdown(struct snd_pcm_substream *substream,
 
 	clk_unprepare(drvdata->mi2s_bit_clk[port_id]);
 
-	clk_disable_unprepare(lpass_cpu_mi2s_mem_clk(drvdata, dai->driver->id));
+	clk_disable_unprepare(lpass_cpu_mi2s_mem_clk(drvdata, dai_driver->id));
 }
 
 static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		struct snd_pcm_hw_params *params, struct snd_soc_dai *dai)
 {
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->driver->id);
+	struct snd_soc_dai_driver *dai_driver = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	unsigned int port_id = mi2s_port_id(dai_driver->id);
 	struct lpass_lpaif *lpaif = drvdata->mi2s_lpaif[port_id];
 	unsigned int intf = drvdata->mi2s_intf[port_id];
 	snd_pcm_format_t format = params_format(params);
@@ -185,21 +196,21 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 
 	bitwidth = snd_pcm_format_width(format);
 	if (bitwidth < 0) {
-		dev_err(dai->dev, "invalid bit width given: %d\n", bitwidth);
+		dev_err(dev, "invalid bit width given: %d\n", bitwidth);
 		return bitwidth;
 	}
 
 	ret = regmap_fields_write(lpaif->i2sctl->loopback, intf,
 				 LPAIF_I2SCTL_LOOPBACK_DISABLE);
 	if (ret) {
-		dev_err(dai->dev, "error updating loopback field: %d\n", ret);
+		dev_err(dev, "error updating loopback field: %d\n", ret);
 		return ret;
 	}
 
 	ret = regmap_fields_write(lpaif->i2sctl->wssrc, intf,
 				 LPAIF_I2SCTL_WSSRC_INTERNAL);
 	if (ret) {
-		dev_err(dai->dev, "error updating wssrc field: %d\n", ret);
+		dev_err(dev, "error updating wssrc field: %d\n", ret);
 		return ret;
 	}
 
@@ -214,13 +225,13 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		regval = LPAIF_I2SCTL_BITWIDTH_32;
 		break;
 	default:
-		dev_err(dai->dev, "invalid bitwidth given: %d\n", bitwidth);
+		dev_err(dev, "invalid bitwidth given: %d\n", bitwidth);
 		return -EINVAL;
 	}
 
 	ret = regmap_fields_write(lpaif->i2sctl->bitwidth, intf, regval);
 	if (ret) {
-		dev_err(dai->dev, "error updating bitwidth field: %d\n", ret);
+		dev_err(dev, "error updating bitwidth field: %d\n", ret);
 		return ret;
 	}
 
@@ -230,7 +241,7 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		mode = drvdata->mi2s_capture_sd_mode[port_id];
 
 	if (!mode) {
-		dev_err(dai->dev, "no line is assigned\n");
+		dev_err(dev, "no line is assigned\n");
 		return -EINVAL;
 	}
 
@@ -251,7 +262,7 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		break;
 	case 4:
 		if (mode < LPAIF_I2SCTL_MODE_QUAD01) {
-			dev_err(dai->dev, "cannot configure 4 channels with mode %d\n",
+			dev_err(dev, "cannot configure 4 channels with mode %d\n",
 				mode);
 			return -EINVAL;
 		}
@@ -265,7 +276,7 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		break;
 	case 6:
 		if (mode < LPAIF_I2SCTL_MODE_6CH) {
-			dev_err(dai->dev, "cannot configure 6 channels with mode %d\n",
+			dev_err(dev, "cannot configure 6 channels with mode %d\n",
 				mode);
 			return -EINVAL;
 		}
@@ -278,13 +289,13 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		break;
 	case 8:
 		if (mode < LPAIF_I2SCTL_MODE_8CH) {
-			dev_err(dai->dev, "cannot configure 8 channels with mode %d\n",
+			dev_err(dev, "cannot configure 8 channels with mode %d\n",
 				mode);
 			return -EINVAL;
 		}
 		break;
 	default:
-		dev_err(dai->dev, "invalid channels given: %u\n", channels);
+		dev_err(dev, "invalid channels given: %u\n", channels);
 		return -EINVAL;
 	}
 
@@ -292,7 +303,7 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		ret = regmap_fields_write(lpaif->i2sctl->spkmode, intf,
 					 LPAIF_I2SCTL_SPKMODE(mode));
 		if (ret) {
-			dev_err(dai->dev, "error writing to i2sctl spkr mode: %d\n",
+			dev_err(dev, "error writing to i2sctl spkr mode: %d\n",
 				ret);
 			return ret;
 		}
@@ -306,7 +317,7 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 		ret = regmap_fields_write(lpaif->i2sctl->micmode, intf,
 					 LPAIF_I2SCTL_MICMODE(mode));
 		if (ret) {
-			dev_err(dai->dev, "error writing to i2sctl mic mode: %d\n",
+			dev_err(dev, "error writing to i2sctl mic mode: %d\n",
 				ret);
 			return ret;
 		}
@@ -319,7 +330,7 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 	}
 
 	if (ret) {
-		dev_err(dai->dev, "error writing to i2sctl channels mode: %d\n",
+		dev_err(dev, "error writing to i2sctl channels mode: %d\n",
 			ret);
 		return ret;
 	}
@@ -327,7 +338,7 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 	ret = clk_set_rate(drvdata->mi2s_bit_clk[port_id],
 			   rate * bitwidth * 2);
 	if (ret) {
-		dev_err(dai->dev, "error setting mi2s bitclk to %u: %d\n",
+		dev_err(dev, "error setting mi2s bitclk to %u: %d\n",
 			rate * bitwidth * 2, ret);
 		return ret;
 	}
@@ -338,8 +349,11 @@ static int lpass_cpu_daiops_hw_params(struct snd_pcm_substream *substream,
 static int lpass_cpu_daiops_trigger(struct snd_pcm_substream *substream,
 		int cmd, struct snd_soc_dai *dai)
 {
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->driver->id);
+	struct snd_soc_dai_driver *dai_driver = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	unsigned int port_id = mi2s_port_id(dai_driver->id);
 	struct lpass_lpaif *lpaif = drvdata->mi2s_lpaif[port_id];
 	unsigned int intf = drvdata->mi2s_intf[port_id];
 	int ret = -EINVAL;
@@ -368,12 +382,11 @@ static int lpass_cpu_daiops_trigger(struct snd_pcm_substream *substream,
 						 LPAIF_I2SCTL_MICEN_ENABLE);
 		}
 		if (ret)
-			dev_err(dai->dev, "error writing to i2sctl reg: %d\n",
-				ret);
+			dev_err(dev, "error writing to i2sctl reg: %d\n", ret);
 
 		ret = clk_enable(drvdata->mi2s_bit_clk[port_id]);
 		if (ret) {
-			dev_err(dai->dev, "error in enabling mi2s bit clk: %d\n", ret);
+			dev_err(dev, "error in enabling mi2s bit clk: %d\n", ret);
 			clk_disable(drvdata->mi2s_osr_clk[port_id]);
 			return ret;
 		}
@@ -393,8 +406,7 @@ static int lpass_cpu_daiops_trigger(struct snd_pcm_substream *substream,
 						 LPAIF_I2SCTL_MICEN_DISABLE);
 		}
 		if (ret)
-			dev_err(dai->dev, "error writing to i2sctl reg: %d\n",
-				ret);
+			dev_err(dev, "error writing to i2sctl reg: %d\n", ret);
 
 		clk_disable(drvdata->mi2s_bit_clk[port_id]);
 
@@ -407,8 +419,11 @@ static int lpass_cpu_daiops_trigger(struct snd_pcm_substream *substream,
 static int lpass_cpu_daiops_prepare(struct snd_pcm_substream *substream,
 		struct snd_soc_dai *dai)
 {
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->driver->id);
+	struct snd_soc_dai_driver *dai_driver = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	unsigned int port_id = mi2s_port_id(dai_driver->id);
 	struct lpass_lpaif *lpaif = drvdata->mi2s_lpaif[port_id];
 	unsigned int intf = drvdata->mi2s_intf[port_id];
 	int ret;
@@ -425,7 +440,7 @@ static int lpass_cpu_daiops_prepare(struct snd_pcm_substream *substream,
 		ret = regmap_fields_write(lpaif->i2sctl->micen, intf, LPAIF_I2SCTL_MICEN_ENABLE);
 
 	if (ret) {
-		dev_err(dai->dev, "error writing to i2sctl reg: %d\n", ret);
+		dev_err(dev, "error writing to i2sctl reg: %d\n", ret);
 		return ret;
 	}
 
@@ -437,7 +452,7 @@ static int lpass_cpu_daiops_prepare(struct snd_pcm_substream *substream,
 	if (!drvdata->mi2s_was_prepared[port_id]) {
 		ret = clk_enable(drvdata->mi2s_bit_clk[port_id]);
 		if (ret) {
-			dev_err(dai->dev, "error in enabling mi2s bit clk: %d\n", ret);
+			dev_err(dev, "error in enabling mi2s bit clk: %d\n", ret);
 			return ret;
 		}
 		drvdata->mi2s_was_prepared[port_id] = true;
@@ -448,9 +463,12 @@ static int lpass_cpu_daiops_prepare(struct snd_pcm_substream *substream,
 static int lpass_cpu_daiops_pcm_new(struct snd_soc_pcm_runtime *rtd, struct snd_soc_dai *dai)
 {
 	int ret;
-	struct snd_soc_dai_driver *drv = dai->driver;
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->id);
+	struct snd_soc_dai_driver *drv = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	int dai_id = snd_soc_dai_id(dai);
+	unsigned int port_id = mi2s_port_id(dai_id);
 
 	if (drvdata->mi2s_playback_sd_mode[port_id] == LPAIF_I2SCTL_MODE_QUAD01) {
 		ret =  snd_pcm_add_chmap_ctls(rtd->pcm, SNDRV_PCM_STREAM_PLAYBACK,
@@ -465,14 +483,17 @@ static int lpass_cpu_daiops_pcm_new(struct snd_soc_pcm_runtime *rtd, struct snd_
 
 static int lpass_cpu_daiops_probe(struct snd_soc_dai *dai)
 {
-	struct lpass_data *drvdata = snd_soc_dai_get_drvdata(dai);
-	unsigned int port_id = mi2s_port_id(dai->driver->id);
+	struct snd_soc_dai_driver *dai_driver = snd_soc_dai_to_driver(dai);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct lpass_data *drvdata = dev_get_drvdata(dev);
+	unsigned int port_id = mi2s_port_id(dai_driver->id);
 	struct lpass_lpaif *lpaif = drvdata->mi2s_lpaif[port_id];
 	int ret;
 
 	/* The LPAIF is only initialized if one of its ports is described in DT */
 	if (!lpaif || !lpaif->drvdata) {
-		dev_err(dai->dev, "LPAIF of this port is not enabled\n");
+		dev_err(dev, "LPAIF of this port is not enabled\n");
 		return -ENODEV;
 	}
 
@@ -480,7 +501,7 @@ static int lpass_cpu_daiops_probe(struct snd_soc_dai *dai)
 	ret = regmap_write(lpaif->map,
 			LPAIF_I2SCTL_REG(drvdata->variant, drvdata->mi2s_intf[port_id]), 0);
 	if (ret)
-		dev_err(dai->dev, "error writing to i2sctl reg: %d\n", ret);
+		dev_err(dev, "error writing to i2sctl reg: %d\n", ret);
 
 	return ret;
 }
@@ -510,7 +531,7 @@ EXPORT_SYMBOL_GPL(asoc_qcom_lpass_cpu_dai_ops2);
 
 static const struct snd_soc_component_driver lpass_cpu_comp_driver = {
 	.name = "lpass-cpu",
-	.of_xlate_dai_name = snd_soc_of_xlate_dai_name,
+	.of_xlate_dai_name = snd_soc_component_of_simple_xlate_dai_name,
 	.legacy_dai_naming = 1,
 };
 
