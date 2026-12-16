@@ -851,7 +851,7 @@ static int ma5311_reset_control_put(struct snd_kcontrol *kcontrol,
 		goto unlock;
 	}
 
-	if (snd_soc_component_active(component)) {
+	if (snd_soc_component_is_active(component)) {
 		dev_warn(dev, "Reset denied: pcm stream is in active state\n");
 		ret = -EBUSY;
 		goto unlock;
