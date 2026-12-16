@@ -728,7 +728,8 @@ static int va_macro_mclk_event(struct snd_soc_dapm_widget *w,
 			       struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_component *comp = snd_soc_dapm_to_component(w->dapm);
-	struct va_macro *va = snd_soc_component_get_drvdata(comp);
+	struct device *dev = snd_soc_component_to_dev(comp);
+	struct va_macro *va = dev_get_drvdata(dev);
 
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
@@ -756,6 +757,7 @@ static int va_macro_put_dec_enum(struct snd_kcontrol *kcontrol,
 	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 		snd_soc_dapm_to_component(widget->dapm);
+	struct device *dev = snd_soc_component_to_dev(component);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
 	unsigned int val;
 	u16 mic_sel_reg;
@@ -785,8 +787,7 @@ static int va_macro_put_dec_enum(struct snd_kcontrol *kcontrol,
 		mic_sel_reg = CDC_VA_TX3_TX_PATH_CFG0;
 		break;
 	default:
-		dev_err(component->dev, "%s: e->reg: 0x%x not expected\n",
-			__func__, e->reg);
+		dev_err(dev, "%s: e->reg: 0x%x not expected\n", __func__, e->reg);
 		return -EINVAL;
 	}
 
@@ -826,6 +827,7 @@ static int va_macro_put_dec_mux(struct snd_kcontrol *kcontrol,
 	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 		snd_soc_dapm_to_component(widget->dapm);
+	struct device *dev = snd_soc_component_to_dev(component);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
 	unsigned int val;
 	u16 mic_sel_reg;
@@ -854,8 +856,7 @@ static int va_macro_put_dec_mux(struct snd_kcontrol *kcontrol,
 		mic_sel_reg = CDC_VA_TX3_TX_PATH_CFG0;
 		break;
 	default:
-		dev_err(component->dev, "%s: e->reg: 0x%x not expected\n",
-			__func__, e->reg);
+		dev_err(dev, "%s: e->reg: 0x%x not expected\n", __func__, e->reg);
 		return -EINVAL;
 	}
 
@@ -890,7 +891,8 @@ static int va_macro_tx_mixer_get(struct snd_kcontrol *kcontrol,
 		(struct soc_mixer_control *)kcontrol->private_value;
 	u32 dai_id = widget->shift;
 	u32 dec_id = mc->shift;
-	struct va_macro *va = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct va_macro *va = dev_get_drvdata(dev);
 
 	if (test_bit(dec_id, &va->active_ch_mask[dai_id]))
 		ucontrol->value.integer.value[0] = 1;
@@ -912,7 +914,8 @@ static int va_macro_tx_mixer_put(struct snd_kcontrol *kcontrol,
 	u32 dai_id = widget->shift;
 	u32 dec_id = mc->shift;
 	u32 enable = ucontrol->value.integer.value[0];
-	struct va_macro *va = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct va_macro *va = dev_get_drvdata(dev);
 
 	if (enable) {
 		set_bit(dec_id, &va->active_ch_mask[dai_id]);
@@ -930,7 +933,8 @@ static int va_macro_tx_mixer_put(struct snd_kcontrol *kcontrol,
 static int va_dmic_clk_enable(struct snd_soc_component *component,
 			      u32 dmic, bool enable)
 {
-	struct va_macro *va = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct va_macro *va = dev_get_drvdata(dev);
 	u16 dmic_clk_reg;
 	s32 *dmic_clk_cnt;
 	u8 *dmic_clk_div;
@@ -967,8 +971,7 @@ static int va_dmic_clk_enable(struct snd_soc_component *component,
 		freq_change_mask = CDC_VA_DMIC3_FREQ_CHANGE_MASK;
 		break;
 	default:
-		dev_err(component->dev, "%s: Invalid DMIC Selection\n",
-			__func__);
+		dev_err(dev, "%s: Invalid DMIC Selection\n", __func__);
 		return -EINVAL;
 	}
 
@@ -1065,7 +1068,8 @@ static int va_macro_enable_dec(struct snd_soc_dapm_widget *w,
 	u16 tx_gain_ctl_reg;
 	u16 adpt_ctrl_reg;
 	u8 hpf_cut_off_freq;
-	struct va_macro *va = snd_soc_component_get_drvdata(comp);
+	struct device *dev = snd_soc_component_to_dev(comp);
+	struct va_macro *va = dev_get_drvdata(dev);
 
 	decimator = w->shift;
 
@@ -1167,7 +1171,8 @@ static int va_macro_dec_mode_get(struct snd_kcontrol *kcontrol,
 				 struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *comp = snd_kcontrol_chip(kcontrol);
-	struct va_macro *va = snd_soc_component_get_drvdata(comp);
+	struct device *dev = snd_soc_component_to_dev(comp);
+	struct va_macro *va = dev_get_drvdata(dev);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
 	int path = e->shift_l;
 
@@ -1183,7 +1188,8 @@ static int va_macro_dec_mode_put(struct snd_kcontrol *kcontrol,
 	int value = ucontrol->value.enumerated.item[0];
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
 	int path = e->shift_l;
-	struct va_macro *va = snd_soc_component_get_drvdata(comp);
+	struct device *dev = snd_soc_component_to_dev(comp);
+	struct va_macro *va = dev_get_drvdata(dev);
 
 	va->dec_mode[path] = value;
 
@@ -1195,11 +1201,12 @@ static int va_macro_hw_params(struct snd_pcm_substream *substream,
 			      struct snd_soc_dai *dai)
 {
 	int tx_fs_rate;
-	struct snd_soc_component *component = dai->component;
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	int dai_id = snd_soc_dai_id(dai);
 	u32 decimator, sample_rate;
 	u16 tx_fs_reg;
-	struct device *va_dev = component->dev;
-	struct va_macro *va = snd_soc_component_get_drvdata(component);
+	struct va_macro *va = dev_get_drvdata(dev);
 
 	sample_rate = params_rate(params);
 	switch (sample_rate) {
@@ -1225,12 +1232,12 @@ static int va_macro_hw_params(struct snd_pcm_substream *substream,
 		tx_fs_rate = 7;
 		break;
 	default:
-		dev_err(va_dev, "%s: Invalid TX sample rate: %d\n",
+		dev_err(dev, "%s: Invalid TX sample rate: %d\n",
 			__func__, params_rate(params));
 		return -EINVAL;
 	}
 
-	for_each_set_bit(decimator, &va->active_ch_mask[dai->id],
+	for_each_set_bit(decimator, &va->active_ch_mask[dai_id],
 			 VA_MACRO_DEC_MAX) {
 		tx_fs_reg = CDC_VA_TX0_TX_PATH_CTL +
 			    VA_MACRO_TX_PATH_OFFSET * decimator;
@@ -1244,16 +1251,17 @@ static int va_macro_get_channel_map(const struct snd_soc_dai *dai,
 				    unsigned int *tx_num, unsigned int *tx_slot,
 				    unsigned int *rx_num, unsigned int *rx_slot)
 {
-	struct snd_soc_component *component = dai->component;
-	struct device *va_dev = component->dev;
-	struct va_macro *va = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *va_dev = snd_soc_component_to_dev(component);
+	struct va_macro *va = dev_get_drvdata(va_dev);
+	int dai_id = snd_soc_dai_id(dai);
 
-	switch (dai->id) {
+	switch (dai_id) {
 	case VA_MACRO_AIF1_CAP:
 	case VA_MACRO_AIF2_CAP:
 	case VA_MACRO_AIF3_CAP:
-		*tx_slot = va->active_ch_mask[dai->id];
-		*tx_num = va->active_ch_cnt[dai->id];
+		*tx_slot = va->active_ch_mask[dai_id];
+		*tx_num = va->active_ch_cnt[dai_id];
 		break;
 	default:
 		dev_err(va_dev, "%s: Invalid AIF\n", __func__);
@@ -1264,11 +1272,13 @@ static int va_macro_get_channel_map(const struct snd_soc_dai *dai,
 
 static int va_macro_digital_mute(struct snd_soc_dai *dai, int mute, int stream)
 {
-	struct snd_soc_component *component = dai->component;
-	struct va_macro *va = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct va_macro *va = dev_get_drvdata(dev);
+	int dai_id = snd_soc_dai_id(dai);
 	u16 tx_vol_ctl_reg, decimator;
 
-	for_each_set_bit(decimator, &va->active_ch_mask[dai->id],
+	for_each_set_bit(decimator, &va->active_ch_mask[dai_id],
 			 VA_MACRO_DEC_MAX) {
 		tx_vol_ctl_reg = CDC_VA_TX0_TX_PATH_CTL +
 					VA_MACRO_TX_PATH_OFFSET * decimator;
@@ -1767,9 +1777,10 @@ static const struct snd_kcontrol_new va_macro_snd_controls[] = {
 
 static int va_macro_component_probe(struct snd_soc_component *component)
 {
-	struct va_macro *va = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct va_macro *va = dev_get_drvdata(dev);
 
-	snd_soc_component_init_regmap(component, va->regmap);
+	snd_soc_component_regmap_init(component, va->regmap);
 
 	return 0;
 }
