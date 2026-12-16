@@ -173,7 +173,7 @@ static int fdl_get_sku_filename(struct sdca_interrupt *interrupt,
 
 	/*
 	 * Try to find pci_dev manually because the card may not be ready to be
-	 * used for snd_soc_card_get_pci_ssid yet
+	 * used for snd_soc_card_driver_get_pci_ssid() yet
 	 */
 	while (parent && !dev_is_pci(parent))
 		parent = parent->parent;

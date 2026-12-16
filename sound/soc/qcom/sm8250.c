@@ -28,10 +28,10 @@ struct sm8250_snd_data {
 
 static int sm8250_snd_init(struct snd_soc_pcm_runtime *rtd)
 {
-	struct sm8250_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct sm8250_snd_data *data = snd_soc_card_to_priv(rtd->card);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 
-	switch (cpu_dai->id) {
+	switch (snd_soc_dai_id(cpu_dai)) {
 	case DISPLAY_PORT_RX:
 		return qcom_snd_dp_jack_setup(rtd, &data->dp_jack, 0);
 	case USB_RX:
@@ -54,10 +54,10 @@ static int sm8250_snd_init(struct snd_soc_pcm_runtime *rtd)
 
 static void sm8250_snd_exit(struct snd_soc_pcm_runtime *rtd)
 {
-	struct sm8250_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct sm8250_snd_data *data = snd_soc_card_to_priv(rtd->card);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 
-	if (cpu_dai->id == USB_RX)
+	if (snd_soc_dai_id(cpu_dai) == USB_RX)
 		qcom_snd_usb_offload_jack_remove(rtd,
 						 &data->usb_offload_jack_setup);
 
@@ -104,7 +104,7 @@ static int sm8250_be_hw_params_fixup(struct snd_soc_pcm_runtime *rtd,
 	 * The DSP sizes the MI2S slots from the sample width, so run the
 	 * backend at S32_LE when the board asks for 32-bit slots.
 	 */
-	if (sm8250_mi2s_bclk_id(cpu_dai->id) >= 0 &&
+	if (sm8250_mi2s_bclk_id(snd_soc_dai_id(cpu_dai)) >= 0 &&
 	    !qcom_snd_get_dai_tdm_slots(rtd, &cpu_cfg, &codec_cfg) &&
 	    cpu_cfg.slot_width == 32) {
 		snd_mask_none(fmt);
@@ -122,7 +122,7 @@ static int sm8250_snd_startup(struct snd_pcm_substream *substream)
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
 
-	if (sm8250_mi2s_bclk_id(cpu_dai->id) >= 0) {
+	if (sm8250_mi2s_bclk_id(snd_soc_dai_id(cpu_dai)) >= 0) {
 		codec_dai_fmt |= SND_SOC_DAIFMT_NB_NF | SND_SOC_DAIFMT_I2S;
 		snd_soc_dai_set_fmt(cpu_dai, fmt);
 		snd_soc_dai_set_fmt(codec_dai, codec_dai_fmt);
@@ -138,7 +138,7 @@ static int sm8250_snd_hw_params(struct snd_pcm_substream *substream,
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 	int clk_id, bclk;
 
-	clk_id = sm8250_mi2s_bclk_id(cpu_dai->id);
+	clk_id = sm8250_mi2s_bclk_id(snd_soc_dai_id(cpu_dai));
 	if (clk_id < 0)
 		return 0;
 
@@ -154,18 +154,18 @@ static int sm8250_snd_prepare(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
-	struct sm8250_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct sm8250_snd_data *data = snd_soc_card_to_priv(rtd->card);
 
-	return qcom_snd_sdw_prepare(substream, &data->stream_prepared[cpu_dai->id]);
+	return qcom_snd_sdw_prepare(substream, &data->stream_prepared[snd_soc_dai_id(cpu_dai)]);
 }
 
 static int sm8250_snd_hw_free(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
-	struct sm8250_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+	struct sm8250_snd_data *data = snd_soc_card_to_priv(rtd->card);
 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
 
-	return qcom_snd_sdw_hw_free(substream, &data->stream_prepared[cpu_dai->id]);
+	return qcom_snd_sdw_hw_free(substream, &data->stream_prepared[snd_soc_dai_id(cpu_dai)]);
 }
 
 static const struct snd_soc_ops sm8250_be_ops = {
@@ -211,7 +211,7 @@ static int sm8250_platform_probe(struct platform_device *pdev)
 	if (!data)
 		return -ENOMEM;
 
-	snd_soc_card_set_drvdata(card, data);
+	snd_soc_card_set_priv(card, data);
 	ret = qcom_snd_parse_of(card, card_driver);
 	if (ret)
 		return ret;
