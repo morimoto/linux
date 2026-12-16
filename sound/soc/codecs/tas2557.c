@@ -2064,7 +2064,9 @@ static void tas2557_wait_fw(struct tas2557_priv *tas2557)
 static int tas2557_startup(struct snd_pcm_substream *substream,
 			   struct snd_soc_dai *dai)
 {
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(dai->component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 
 	tas2557_wait_fw(tas2557);
 
@@ -2082,8 +2084,9 @@ static int tas2557_hw_params(struct snd_pcm_substream *substream,
 			     struct snd_pcm_hw_params *params,
 			     struct snd_soc_dai *dai)
 {
-	struct snd_soc_component *component = dai->component;
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	unsigned int rate = params_rate(params);
 	unsigned int chn, wordlength;
 	bool rate_changed, fmt_changed, live, remute;
@@ -2216,8 +2219,9 @@ static int tas2557_hw_params(struct snd_pcm_substream *substream,
 
 static int tas2557_set_dai_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 {
-	struct snd_soc_component *component = dai->component;
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	unsigned int asi_fmt = 0, asi_delay = 0, chn;
 	int ret;
 
@@ -2272,8 +2276,9 @@ static int tas2557_set_tdm_slot(struct snd_soc_dai *dai,
 				unsigned int tx_mask, unsigned int rx_mask,
 				int slots, int slot_width)
 {
-	struct snd_soc_component *component = dai->component;
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	unsigned int ndev = tas2557->tas_priv->ndev;
 	unsigned int offsets[TAS2557_MAX_DEV] = { };
 	bool per_chip_slots = false;
@@ -2352,8 +2357,9 @@ static int tas2557_set_tdm_slot(struct snd_soc_dai *dai,
 
 static int tas2557_mute_stream(struct snd_soc_dai *dai, int mute, int direction)
 {
-	struct snd_soc_component *component = dai->component;
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	int ret = 0;
 
 	guard(mutex)(&tas2557->tas_priv->codec_lock);
@@ -2435,8 +2441,9 @@ static DECLARE_TLV_DB_SCALE(tas2557_dac_tlv, 0, 100, 0);
 static int tas2557_volume_get(struct snd_kcontrol *kc,
 			      struct snd_ctl_elem_value *ucontrol)
 {
-	struct tas2557_priv *tas2557 =
-		snd_soc_component_get_drvdata(snd_kcontrol_chip(kc));
+	struct snd_soc_component *component = snd_kcontrol_chip(kc);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 
 	ucontrol->value.integer.value[0] = tas2557->dac_gain;
 	return 0;
@@ -2445,8 +2452,9 @@ static int tas2557_volume_get(struct snd_kcontrol *kc,
 static int tas2557_volume_put(struct snd_kcontrol *kc,
 			      struct snd_ctl_elem_value *ucontrol)
 {
-	struct tas2557_priv *tas2557 =
-		snd_soc_component_get_drvdata(snd_kcontrol_chip(kc));
+	struct snd_soc_component *component = snd_kcontrol_chip(kc);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	unsigned int gain = ucontrol->value.integer.value[0];
 	int ret = 0;
 
@@ -2492,9 +2500,9 @@ static const struct snd_kcontrol_new tas2557_controls[] = {
 static int tas2557_classd_event(struct snd_soc_dapm_widget *w,
 				struct snd_kcontrol *kcontrol, int event)
 {
-	struct snd_soc_component *component =
-		snd_soc_dapm_to_component(w->dapm);
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	int ret;
 
 	switch (event) {
@@ -2556,7 +2564,8 @@ static const struct snd_soc_dapm_route tas2557_dapm_routes[] = {
  */
 static int tas2557_codec_probe(struct snd_soc_component *component)
 {
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	const char *default_fw;
 	unsigned int chn;
 	int ret;
@@ -2661,7 +2670,8 @@ static int tas2557_codec_probe(struct snd_soc_component *component)
 
 static int tas2557_suspend(struct snd_soc_component *component)
 {
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 
 	tas2557_irq_disarm(tas2557);
 
@@ -2674,7 +2684,8 @@ static int tas2557_suspend(struct snd_soc_component *component)
 
 static int tas2557_resume(struct snd_soc_component *component)
 {
-	struct tas2557_priv *tas2557 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct tas2557_priv *tas2557 = dev_get_drvdata(dev);
 	int ret;
 
 	guard(mutex)(&tas2557->tas_priv->codec_lock);

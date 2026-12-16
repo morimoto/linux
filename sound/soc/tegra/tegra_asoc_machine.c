@@ -79,7 +79,7 @@ static int tegra_machine_event(struct snd_soc_dapm_widget *w,
 			       struct snd_kcontrol *k, int event)
 {
 	struct snd_soc_card *card = snd_soc_dapm_to_card(w->dapm);
-	struct tegra_machine *machine = snd_soc_card_get_drvdata(card);
+	struct tegra_machine *machine = snd_soc_card_to_priv(card);
 
 	if (!snd_soc_dapm_widget_name_cmp(w, "Int Spk") ||
 	    !snd_soc_dapm_widget_name_cmp(w, "Speakers"))
@@ -155,9 +155,10 @@ static int tegra_asoc_machine_init(struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_soc_card *card = rtd->card;
 	struct snd_soc_dapm_context *dapm = snd_soc_card_to_dapm(card);
-	struct tegra_machine *machine = snd_soc_card_get_drvdata(card);
+	struct tegra_machine *machine = snd_soc_card_to_priv(card);
 	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
-	struct snd_soc_component *component = codec_dai->component;
+	struct snd_soc_component *component = snd_soc_dai_to_component(codec_dai);
+	struct device *dev = snd_soc_card_to_dev(card);
 	const char *jack_name;
 	int shrt = 0;
 	int err;
@@ -220,7 +221,7 @@ static int tegra_asoc_machine_init(struct snd_soc_pcm_runtime *rtd)
 	}
 
 	if (machine->asoc->add_mic_jack) {
-		err = snd_soc_card_jack_new_pins(rtd->card, "Mic Jack",
+		err = snd_soc_card_jack_new_pins(card, "Mic Jack",
 						 SND_JACK_MICROPHONE,
 						 &tegra_machine_mic_jack,
 						 tegra_machine_mic_jack_pins,
@@ -234,7 +235,7 @@ static int tegra_asoc_machine_init(struct snd_soc_pcm_runtime *rtd)
 			tegra_machine_mic_jack_gpio.data = machine;
 			tegra_machine_mic_jack_gpio.desc = machine->gpiod_mic_det;
 
-			if (of_property_read_bool(card->dev->of_node,
+			if (of_property_read_bool(dev->of_node,
 						  "nvidia,coupled-mic-hp-det")) {
 				tegra_machine_mic_jack_gpio.desc = machine->gpiod_hp_det;
 				tegra_machine_mic_jack_gpio.jack_status_check = coupled_mic_hp_check;
@@ -245,7 +246,7 @@ static int tegra_asoc_machine_init(struct snd_soc_pcm_runtime *rtd)
 			if (err)
 				dev_err(rtd->dev, "Mic GPIOs not added: %d\n", err);
 		} else {
-			if (of_property_read_bool(card->dev->of_node, "nvidia,headset"))
+			if (of_property_read_bool(dev->of_node, "nvidia,headset"))
 				shrt = SND_JACK_MICROPHONE;
 
 			snd_soc_component_set_jack(component, machine->mic_jack,
@@ -261,11 +262,12 @@ static int tegra_asoc_machine_init(struct snd_soc_pcm_runtime *rtd)
 
 static int tegra_asoc_machine_remove(struct snd_soc_card *card)
 {
-	struct snd_soc_dai_link *link = &card->dai_link[0];
-	struct snd_soc_pcm_runtime *rtd = snd_soc_get_pcm_runtime(card, link);
-	struct tegra_machine *machine = snd_soc_card_get_drvdata(rtd->card);
+	struct snd_soc_card_driver *card_driver = snd_soc_card_to_driver(card);
+	struct snd_soc_dai_link *link = &card_driver->dai_link[0];
+	struct snd_soc_pcm_runtime *rtd = snd_soc_card_to_rtd(card, link);
+	struct tegra_machine *machine = snd_soc_card_to_priv(rtd->card);
 	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
-	struct snd_soc_component *component = codec_dai->component;
+	struct snd_soc_component *component = snd_soc_dai_to_component(codec_dai);
 
 	if (!machine->gpiod_mic_det && machine->asoc->add_mic_jack)
 		snd_soc_component_set_jack(component, NULL, NULL);
@@ -367,7 +369,8 @@ static int tegra_machine_hw_params(struct snd_pcm_substream *substream,
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
 	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
 	struct snd_soc_card *card = rtd->card;
-	struct tegra_machine *machine = snd_soc_card_get_drvdata(card);
+	struct tegra_machine *machine = snd_soc_card_to_priv(card);
+	struct device *dev = snd_soc_card_to_dev(card);
 	unsigned int srate = params_rate(params);
 	unsigned int mclk = machine->asoc->mclk_rate(srate);
 	unsigned int clk_id = machine->asoc->mclk_id;
@@ -400,7 +403,7 @@ static int tegra_machine_hw_params(struct snd_pcm_substream *substream,
 			new_baseclock = 368640000;
 		break;
 	default:
-		dev_err(card->dev, "Invalid sound rate: %u\n", srate);
+		dev_err(dev, "Invalid sound rate: %u\n", srate);
 		return -EINVAL;
 	}
 
@@ -413,13 +416,13 @@ static int tegra_machine_hw_params(struct snd_pcm_substream *substream,
 
 		err = clk_set_rate(machine->clk_pll_a, new_baseclock);
 		if (err) {
-			dev_err(card->dev, "Can't set pll_a rate: %d\n", err);
+			dev_err(dev, "Can't set pll_a rate: %d\n", err);
 			return err;
 		}
 
 		err = clk_set_rate(machine->clk_pll_a_out0, mclk);
 		if (err) {
-			dev_err(card->dev, "Can't set pll_a_out0 rate: %d\n", err);
+			dev_err(dev, "Can't set pll_a_out0 rate: %d\n", err);
 			return err;
 		}
 
@@ -427,7 +430,7 @@ static int tegra_machine_hw_params(struct snd_pcm_substream *substream,
 
 		err = clk_prepare_enable(machine->clk_cdev1);
 		if (err) {
-			dev_err(card->dev, "Can't enable cdev1: %d\n", err);
+			dev_err(dev, "Can't enable cdev1: %d\n", err);
 			return err;
 		}
 
@@ -437,7 +440,7 @@ static int tegra_machine_hw_params(struct snd_pcm_substream *substream,
 
 	err = snd_soc_dai_set_sysclk(codec_dai, clk_id, mclk, SND_SOC_CLOCK_IN);
 	if (err < 0) {
-		dev_err(card->dev, "codec_dai clock not set: %d\n", err);
+		dev_err(dev, "codec_dai clock not set: %d\n", err);
 		return err;
 	}
 
@@ -520,7 +523,7 @@ static int tegra_asoc_machine_probe(struct platform_device *pdev)
 	machine->asoc = asoc;
 	machine->mic_jack = &tegra_machine_mic_jack;
 	machine->hp_jack_gpio = &tegra_machine_hp_jack_gpio;
-	snd_soc_card_set_drvdata(card, machine);
+	snd_soc_card_set_priv(card, machine);
 
 	gpiod = devm_gpiod_get_optional(dev, "nvidia,hp-mute", GPIOD_OUT_HIGH);
 	machine->gpiod_hp_mute = gpiod;
@@ -558,7 +561,7 @@ static int tegra_asoc_machine_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, PTR_ERR(gpiod),
 				     "failed to get ext-mic-en GPIO\n");
 
-	err = snd_soc_of_parse_card_name(card, "nvidia,model");
+	err = snd_soc_card_of_parse_name(card, "nvidia,model");
 	if (err)
 		return err;
 

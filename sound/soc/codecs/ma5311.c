@@ -604,18 +604,19 @@ static void ma5311_restore_dai_config(struct ma5311_priv *ma5311)
 
 static int ma5311_reset(struct snd_soc_component *component)
 {
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int status, revision, i;
 	int ret;
 
 	ret = regmap_read(ma5311->ctrl_regmap, MA5311_DAC_FF_VERSION, &status);
 	if (ret) {
-		dev_err(component->dev, "Register read operation failed\n");
+		dev_err(dev, "Register read operation failed\n");
 		return ret;
 	}
 
 	revision = status & MA5311_REV_NUM_STATUS;
-	dev_dbg(component->dev, "MA5311 revision: %u\n", revision);
+	dev_dbg(dev, "MA5311 revision: %u\n", revision);
 
 	/*
 	 * Critical register settings including speaker, ADC, PGA gains are
@@ -645,7 +646,8 @@ static int ma5311_adc_volume_control_get(struct snd_kcontrol *kcontrol,
 					 struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	const struct soc_mixer_control *mc =
 		(const struct soc_mixer_control *)kcontrol->private_value;
 	unsigned int val;
@@ -664,7 +666,8 @@ static int ma5311_adc_volume_control_put(struct snd_kcontrol *kcontrol,
 					 struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	const struct soc_mixer_control *mc =
 		(const struct soc_mixer_control *)kcontrol->private_value;
 	long input = ucontrol->value.integer.value[0];
@@ -689,7 +692,8 @@ static int ma5311_adc_pga_control_get(struct snd_kcontrol *kcontrol,
 				      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	const struct soc_mixer_control *mc =
 		(const struct soc_mixer_control *)kcontrol->private_value;
 	unsigned int val;
@@ -708,7 +712,8 @@ static int ma5311_adc_pga_control_put(struct snd_kcontrol *kcontrol,
 				      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	const struct soc_mixer_control *mc =
 		(const struct soc_mixer_control *)kcontrol->private_value;
 	long input = ucontrol->value.integer.value[0];
@@ -731,7 +736,8 @@ static int ma5311_adc_pga_control_put(struct snd_kcontrol *kcontrol,
 
 static int ma5311_startup(struct snd_soc_component *component)
 {
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 
 	regmap_update_bits(ma5311->ctrl_regmap,
 			   MA5311_DAC_A2_TOP_MAN2,
@@ -769,7 +775,8 @@ static int ma5311_startup(struct snd_soc_component *component)
 
 static int ma5311_shutdown(struct snd_soc_component *component)
 {
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 
 	regmap_update_bits(ma5311->ctrl_regmap, MA5311_DAC_0E_MUTE_VOL_CTRL,
 			   MA5311_DAC_MUTE_VOL_MASK, MA5311_SPK_MUTE);
@@ -799,7 +806,8 @@ static int ma5311_reset_control_get(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 
 	if (!ma5311->reset_gpio)
 		return -ENODEV;
@@ -813,9 +821,10 @@ static int ma5311_reset_control_put(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
-	struct snd_soc_dapm_context *dapm =
-		snd_soc_component_to_dapm(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+	struct snd_soc_card *card = snd_soc_component_to_card(component);
 	struct snd_kcontrol *slot_control;
 	unsigned int val = ucontrol->value.enumerated.item[0];
 	unsigned int rx_slot;
@@ -830,23 +839,20 @@ static int ma5311_reset_control_put(struct snd_kcontrol *kcontrol,
 	if (val >= ARRAY_SIZE(ma5311_reset_text))
 		return -EINVAL;
 
-	slot_control = snd_soc_card_get_kcontrol(component->card,
-						 "RX Slot Configuration");
+	slot_control = snd_soc_card_get_kcontrol(card, "RX Slot Configuration");
 	if (!slot_control)
 		return -ENOENT;
 
 	snd_soc_dapm_mutex_lock(dapm);
 
 	if (ma5311->amp_power_status || ma5311->adc_power_status) {
-		dev_warn(component->dev,
-			 "Reset denied: playback or capture path is powered\n");
+		dev_warn(dev, "Reset denied: playback or capture path is powered\n");
 		ret = -EBUSY;
 		goto unlock;
 	}
 
 	if (snd_soc_component_active(component)) {
-		dev_warn(component->dev,
-			 "Reset denied: pcm stream is in active state\n");
+		dev_warn(dev, "Reset denied: pcm stream is in active state\n");
 		ret = -EBUSY;
 		goto unlock;
 	}
@@ -986,7 +992,8 @@ static int ma5311_dapm_aif_in_put(struct snd_kcontrol *kcontrol,
 	struct snd_soc_dapm_context *dapm =
 		snd_soc_dapm_kcontrol_to_dapm(kcontrol);
 	struct snd_soc_component *component = snd_soc_dapm_to_component(dapm);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int val = ucontrol->value.enumerated.item[0];
 	unsigned int old_val = snd_soc_dapm_kcontrol_get_value(kcontrol);
 
@@ -1023,7 +1030,8 @@ static int ma5311_aif_in_event(struct snd_soc_dapm_widget *w,
 			       struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int mux = snd_soc_dapm_kcontrol_get_value(w->kcontrols[0]);
 
 	switch (event) {
@@ -1081,7 +1089,8 @@ static int ma5311_adc_event(struct snd_soc_dapm_widget *w,
 			    struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int format = ma5311->format;
 
 	switch (event) {
@@ -1262,11 +1271,12 @@ static const struct snd_soc_dapm_route ma5311_dapm_routes[] = {
 
 static int ma5311_probe(struct snd_soc_component *component)
 {
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	int ret;
 
 	if (ma5311->reset_gpio) {
-		ret = snd_soc_add_component_controls(component,
+		ret = snd_soc_component_add_controls(component,
 						     ma5311_reset_controls,
 						     ARRAY_SIZE(ma5311_reset_controls));
 		if (ret)
@@ -1316,7 +1326,8 @@ static const struct regmap_config ma5311_adc_regmap_config = {
 static int ma5311_setup_pll(struct snd_soc_component *component,
 			    unsigned int bclk)
 {
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int i = 0;
 	unsigned int pll_post_n;
 	unsigned int pll_n;
@@ -1324,7 +1335,7 @@ static int ma5311_setup_pll(struct snd_soc_component *component,
 	unsigned int pll_f2;
 	unsigned int pll_f3_p_cp;
 
-	dev_dbg(component->dev, "PLL input BCLK: %u Hz\n", bclk);
+	dev_dbg(dev, "PLL input BCLK: %u Hz\n", bclk);
 
 	if (ma5311->sys_clk_id == MA5311_PLL_CLKIN_BCLK) {
 		for (i = 0; i < ma5311->num_of_pll_matches; i++) {
@@ -1333,8 +1344,7 @@ static int ma5311_setup_pll(struct snd_soc_component *component,
 		}
 
 		if (i == ma5311->num_of_pll_matches) {
-			dev_warn(component->dev,
-				 "%s: No matching value between pll table and SCK\n",
+			dev_warn(dev, "%s: No matching value between pll table and SCK\n",
 				 __func__);
 			return -EINVAL;
 		}
@@ -1423,8 +1433,9 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 				struct snd_pcm_hw_params *params,
 				struct snd_soc_dai *dai)
 {
-	struct snd_soc_component *component = dai->component;
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int bclk = 0;
 	unsigned int frame_size;
 	int ret;
@@ -1434,14 +1445,14 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 		break;
 
 	default:
-		dev_err(component->dev, "%s: unsupported sample rate: %u\n",
+		dev_err(dev, "%s: unsupported sample rate: %u\n",
 			__func__, params_rate(params));
 
 		return -EINVAL;
 	}
 
 	if (params_channels(params) > 8) {
-		dev_err(component->dev, "%s: unsupported channel count: %u\n",
+		dev_err(dev, "%s: unsupported channel count: %u\n",
 			__func__, params_channels(params));
 
 		return -EINVAL;
@@ -1455,10 +1466,10 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 				     params_physical_width(params);
 
 		bclk = params_rate(params) * frame_size;
-		dev_dbg(component->dev, "Estimated TDM BCLK: %u Hz\n", bclk);
+		dev_dbg(dev, "Estimated TDM BCLK: %u Hz\n", bclk);
 	} else if (ma5311->format == SND_SOC_DAIFMT_I2S) {
 		bclk = params_rate(params) * params_physical_width(params) * 2;
-		dev_dbg(component->dev, "Estimated I2S BCLK: %u Hz\n", bclk);
+		dev_dbg(dev, "Estimated I2S BCLK: %u Hz\n", bclk);
 	} else {
 		return -EINVAL;
 	}
@@ -1480,13 +1491,12 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
 		if (ma5311->sys_clk_id == MA5311_PLL_CLKIN_BCLK &&
 		    ma5311->last_bclk != bclk) {
-			dev_dbg(component->dev, "Playback BCLK: %u Hz\n", bclk);
+			dev_dbg(dev, "Playback BCLK: %u Hz\n", bclk);
 			ret = ma5311_setup_pll(component, bclk);
 
 			if (ret) {
 				ma5311->last_bclk = 0;
-				dev_err(component->dev,
-					"Failed to configure PLL: %d\n", ret);
+				dev_err(dev, "Failed to configure PLL: %d\n", ret);
 				return ret;
 			}
 
@@ -1496,8 +1506,7 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 
 			if (ret) {
 				ma5311->last_bclk = 0;
-				dev_err(component->dev,
-					"Failed to configure PLL: %d\n", ret);
+				dev_err(dev, "Failed to configure PLL: %d\n", ret);
 				return ret;
 			}
 
@@ -1542,8 +1551,7 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 			break;
 
 		default:
-			dev_err(component->dev,
-				"%s: unsupported PCM format: %d\n", __func__,
+			dev_err(dev, "%s: unsupported PCM format: %d\n", __func__,
 				params_format(params));
 			return -EINVAL;
 		}
@@ -1585,12 +1593,11 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 
 		if (ma5311->sys_clk_id == MA5311_PLL_CLKIN_BCLK &&
 		    ma5311->last_bclk != bclk) {
-			dev_dbg(component->dev, "Capture BCLK: %u Hz\n", bclk);
+			dev_dbg(dev, "Capture BCLK: %u Hz\n", bclk);
 			ret = ma5311_setup_pll(component, bclk);
 			if (ret) {
 				ma5311->last_bclk = 0;
-				dev_err(component->dev,
-					"Failed to configure PLL: %d\n", ret);
+				dev_err(dev, "Failed to configure PLL: %d\n", ret);
 				return ret;
 			}
 
@@ -1600,8 +1607,7 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 
 			if (ret) {
 				ma5311->last_bclk = 0;
-				dev_err(component->dev,
-					"Failed to configure PLL: %d\n", ret);
+				dev_err(dev, "Failed to configure PLL: %d\n", ret);
 				return ret;
 			}
 
@@ -1729,15 +1735,14 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 			ma5311->dai_adc4_sck_rate = MA5311_ADC_SCK_RATE_24BIT_CFG;
 			break;
 		default:
-			dev_err(component->dev,
-				"%s: unsupported PCM format: %d\n", __func__,
+			dev_err(dev, "%s: unsupported PCM format: %d\n", __func__,
 				params_format(params));
 			return -EINVAL;
 		}
 
 		switch (ma5311->format) {
 		case SND_SOC_DAIFMT_I2S:
-			dev_info(component->dev, "Working in I2S TX Mode\n");
+			dev_info(dev, "Working in I2S TX Mode\n");
 			regmap_write(ma5311->ctrl_regmap,
 				     MA5311_DAC_39_DATA_PATH,
 				     MA5311_ADC_DATA_PATH_I2S);
@@ -1763,7 +1768,7 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 			break;
 
 		case SND_SOC_DAIFMT_DSP_A:
-			dev_info(component->dev, "Working in TDM TX Mode\n");
+			dev_info(dev, "Working in TDM TX Mode\n");
 			regmap_update_bits(ma5311->ctrl_regmap,
 					   MA5311_DAC_A1_TOP_MAN1_FOR_SDO,
 					   MA5311_TOP_MAN1_O_FORMAT_MASK,
@@ -1796,8 +1801,9 @@ static int ma5311_dai_hw_params(struct snd_pcm_substream *substream,
 
 static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 {
-	struct snd_soc_component *component = dai->component;
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 
 	switch (fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
 	case SND_SOC_DAIFMT_I2S:
@@ -1828,7 +1834,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
 	case SND_SOC_DAIFMT_CBC_CFC:
-		dev_dbg(component->dev, "BCLK and frame clock consumer\n");
+		dev_dbg(dev, "BCLK and frame clock consumer\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
 				   MA5311_CONTROLLER_DEVICE_MASK,
@@ -1842,7 +1848,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		break;
 
 	case SND_SOC_DAIFMT_CBP_CFP:
-		dev_dbg(component->dev, "BCLK and frame clock provider\n");
+		dev_dbg(dev, "BCLK and frame clock provider\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
 				   MA5311_CONTROLLER_DEVICE_MASK,
@@ -1857,15 +1863,13 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		break;
 
 	default:
-		dev_err(component->dev,
-			"%s: Unsupported Controller/Device : 0x%x\n", __func__,
-			fmt);
+		dev_err(dev, "%s: Unsupported Controller/Device : 0x%x\n", __func__, fmt);
 		return -EINVAL;
 	}
 
 	switch (fmt & SND_SOC_DAIFMT_INV_MASK) {
 	case SND_SOC_DAIFMT_NB_NF:
-		dev_dbg(component->dev, "Normal BCLK, normal frame clock\n");
+		dev_dbg(dev, "Normal BCLK, normal frame clock\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
 				   MA5311_LEFTPOL_MASK |
@@ -1877,7 +1881,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		break;
 
 	case SND_SOC_DAIFMT_NB_IF:
-		dev_dbg(component->dev, "Normal BCLK, inverted frame clock\n");
+		dev_dbg(dev, "Normal BCLK, inverted frame clock\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
 				   MA5311_LEFTPOL_MASK |
@@ -1889,7 +1893,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		break;
 
 	case SND_SOC_DAIFMT_IB_NF:
-		dev_dbg(component->dev, "Inverted BCLK, normal frame clock\n");
+		dev_dbg(dev, "Inverted BCLK, normal frame clock\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
 				   MA5311_LEFTPOL_MASK |
@@ -1901,8 +1905,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		break;
 
 	case SND_SOC_DAIFMT_IB_IF:
-		dev_dbg(component->dev,
-			"Inverted BCLK, inverted frame clock\n");
+		dev_dbg(dev, "Inverted BCLK, inverted frame clock\n");
 		regmap_update_bits(ma5311->ctrl_regmap,
 				   MA5311_DAC_01_INPUT1_CTRL1,
 				   MA5311_LEFTPOL_MASK | MA5311_SCK_RISING_MASK,
@@ -1913,9 +1916,7 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		break;
 
 	default:
-		dev_err(component->dev,
-			"%s: Unsupported Bit & Frameclock : 0x%x\n", __func__,
-			fmt);
+		dev_err(dev, "%s: Unsupported Bit & Frameclock : 0x%x\n", __func__, fmt);
 		return -EINVAL;
 	}
 
@@ -1927,18 +1928,19 @@ static int ma5311_dai_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 static int ma5311_dai_set_sysclk(struct snd_soc_dai *dai, int clk_id,
 				 unsigned int freq, int dir)
 {
-	struct snd_soc_component *component = dai->component;
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 
 	switch (clk_id) {
 	case MA5311_PLL_CLKIN_BCLK:
 	case MA5311_INTERNAL_OSC:
 		if (clk_id == MA5311_PLL_CLKIN_BCLK)
-			dev_dbg(component->dev, "PLL input: BCLK\n");
+			dev_dbg(dev, "PLL input: BCLK\n");
 		break;
 
 	default:
-		dev_err(component->dev, "%s: Invalid clk id: %d\n", __func__,
+		dev_err(dev, "%s: Invalid clk id: %d\n", __func__,
 			clk_id);
 		return -EINVAL;
 	}
@@ -1952,8 +1954,9 @@ static int ma5311_dai_set_tdm_slot(struct snd_soc_dai *dai,
 				   unsigned int tx_mask, unsigned int rx_mask,
 				   int slots, int slot_width)
 {
-	struct snd_soc_component *component = dai->component;
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int rx_val = MA5311_TDM_SLOT0_RX_POS_0 |
 			      MA5311_TDM_SLOT1_RX_POS_1;
 	int ret;
@@ -1964,8 +1967,7 @@ static int ma5311_dai_set_tdm_slot(struct snd_soc_dai *dai,
 	case 32:
 		break;
 	default:
-		dev_err(component->dev, "%s: unsupported TDM slot width: %d\n",
-			__func__, slot_width);
+		dev_err(dev, "%s: unsupported TDM slot width: %d\n", __func__, slot_width);
 		return -EINVAL;
 	}
 
@@ -1973,14 +1975,12 @@ static int ma5311_dai_set_tdm_slot(struct snd_soc_dai *dai,
 	case 8:
 		break;
 	default:
-		dev_err(component->dev, "%s: unsupported TDM slot count: %d\n",
-			__func__, slots);
+		dev_err(dev, "%s: unsupported TDM slot count: %d\n", __func__, slots);
 		return -EINVAL;
 	}
 
 	if (rx_mask & ~GENMASK(7, 0)) {
-		dev_err(component->dev,
-			"RX mask %#x exceeds %d slots\n", rx_mask, slots);
+		dev_err(dev, "RX mask %#x exceeds %d slots\n", rx_mask, slots);
 		return -EINVAL;
 	}
 
@@ -2012,8 +2012,7 @@ static int ma5311_dai_set_tdm_slot(struct snd_soc_dai *dai,
 		break;
 
 	default:
-		dev_err(component->dev, "Unsupported RX mask: %#x\n",
-			rx_mask);
+		dev_err(dev, "Unsupported RX mask: %#x\n", rx_mask);
 		return -EINVAL;
 	}
 
@@ -2049,14 +2048,13 @@ static int ma5311_dai_set_tdm_slot(struct snd_soc_dai *dai,
 		break;
 
 	default:
-		dev_err(component->dev, "Unsupported TX mask: %#x\n",
-			tx_mask);
+		dev_err(dev, "Unsupported TX mask: %#x\n", tx_mask);
 		return -EINVAL;
 	}
 
 	ma5311->frame_size = slots * slot_width;
 
-	dev_dbg(component->dev, "TDM slots=%d width=%d\n", slots, slot_width);
+	dev_dbg(dev, "TDM slots=%d width=%d\n", slots, slot_width);
 
 	if (!ma5311->flag_dai_tdm)
 		ma5311->flag_dai_tdm = true;
@@ -2066,8 +2064,9 @@ static int ma5311_dai_set_tdm_slot(struct snd_soc_dai *dai,
 
 static int ma5311_dai_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
 {
-	struct snd_soc_component *component = dai->component;
-	struct ma5311_priv *ma5311 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct ma5311_priv *ma5311 = dev_get_drvdata(dev);
 	unsigned int val = MA5311_SPK_UNMUTE;
 	int ret;
 

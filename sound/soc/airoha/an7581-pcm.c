@@ -269,8 +269,9 @@ static int an7581_pcm_startup(struct snd_pcm_substream *substream,
 			      struct snd_soc_dai *dai)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
-	struct an7581_pcm_priv *priv = snd_soc_card_get_drvdata(rtd->card);
+	struct an7581_pcm_priv *priv = snd_soc_card_to_priv(rtd->card);
 	struct snd_pcm_runtime *runtime = substream->runtime;
+	struct device *dev = snd_soc_card_to_dev(rtd->card);
 	int ret;
 
 	snd_soc_set_runtime_hwparams(substream, &an7581_pcm_hardware);
@@ -279,13 +280,13 @@ static int an7581_pcm_startup(struct snd_pcm_substream *substream,
 					   AN7581_PCM_FRAMES_PER_DESC,
 					   AN7581_PCM_FRAMES_PER_DESC);
 	if (ret < 0) {
-		dev_err(rtd->card->dev, "failed to constrain period to 80 frames\n");
+		dev_err(dev, "failed to constrain period to 80 frames\n");
 		return ret;
 	}
 
 	ret = snd_pcm_hw_constraint_integer(runtime, SNDRV_PCM_HW_PARAM_PERIODS);
 	if (ret < 0) {
-		dev_err(rtd->card->dev, "snd_pcm_hw_constraint_integer failed\n");
+		dev_err(dev, "snd_pcm_hw_constraint_integer failed\n");
 		return ret;
 	}
 
@@ -327,7 +328,7 @@ static void an7581_pcm_shutdown(struct snd_pcm_substream *substream,
 				struct snd_soc_dai *dai)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
-	struct an7581_pcm_priv *priv = snd_soc_card_get_drvdata(rtd->card);
+	struct an7581_pcm_priv *priv = snd_soc_card_to_priv(rtd->card);
 
 	/* On close mask interrupt and disable DMA */
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
@@ -366,7 +367,7 @@ static int an7581_pcm_prepare(struct snd_pcm_substream *substream,
 			      struct snd_soc_dai *dai)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
-	struct an7581_pcm_priv *priv = snd_soc_card_get_drvdata(rtd->card);
+	struct an7581_pcm_priv *priv = snd_soc_card_to_priv(rtd->card);
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct an7581_pcm_desc *desc;
 	unsigned int period_bytes;
@@ -402,7 +403,8 @@ static int an7581_pcm_hw_params(struct snd_pcm_substream *substream,
 				struct snd_soc_dai *dai)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
-	struct an7581_pcm_priv *priv = snd_soc_card_get_drvdata(rtd->card);
+	struct an7581_pcm_priv *priv = snd_soc_card_to_priv(rtd->card);
+	struct device *dev = snd_soc_card_to_dev(rtd->card);
 	unsigned int channels = params_channels(params);
 	unsigned int rate = params_rate(params);
 	int bit_width = params_width(params);
@@ -421,14 +423,13 @@ static int an7581_pcm_hw_params(struct snd_pcm_substream *substream,
 	if (priv->users > 1 &&
 	    (priv->current_rate != rate ||
 	     priv->current_channels != channels)) {
-		dev_err(rtd->card->dev, "playback/capture rates/channels must match in full-duplex mode\n");
+		dev_err(dev, "playback/capture rates/channels must match in full-duplex mode\n");
 		mutex_unlock(&priv->user_lock);
 		return -EBUSY;
 	}
 
 	if ((unsigned long)rate * channels * bit_width > AN7581_PCM_DEFAULT_BCLK * HZ_PER_KHZ) {
-		dev_err(rtd->card->dev,
-			"%u channels at %u Hz and %d-bit exceed %u KHz BCLK\n",
+		dev_err(dev, "%u channels at %u Hz and %d-bit exceed %u KHz BCLK\n",
 			channels, rate, bit_width,
 			AN7581_PCM_DEFAULT_BCLK);
 		mutex_unlock(&priv->user_lock);
@@ -521,7 +522,7 @@ static int an7581_pcm_trigger(struct snd_pcm_substream *substream, int cmd,
 			      struct snd_soc_dai *dai)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
-	struct an7581_pcm_priv *priv = snd_soc_card_get_drvdata(rtd->card);
+	struct an7581_pcm_priv *priv = snd_soc_card_to_priv(rtd->card);
 
 	switch (cmd) {
 	case SNDRV_PCM_TRIGGER_START:
@@ -612,13 +613,13 @@ static const struct snd_soc_component_driver an7581_pcm_dai_component = {
 static snd_pcm_uframes_t an7581_pcm_pointer(struct snd_soc_component *component,
 					    struct snd_pcm_substream *substream)
 {
-	struct snd_soc_card *card = component->card;
+	struct snd_soc_card *card = snd_soc_component_to_card(component);
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct an7581_pcm_priv *priv;
 	unsigned long flags;
 	unsigned int pos;
 
-	priv = snd_soc_card_get_drvdata(card);
+	priv = snd_soc_card_to_priv(card);
 
 	spin_lock_irqsave(&priv->desc_lock, flags);
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
@@ -633,9 +634,10 @@ static snd_pcm_uframes_t an7581_pcm_pointer(struct snd_soc_component *component,
 static int an7581_pcm_new(struct snd_soc_component *component,
 			  struct snd_soc_pcm_runtime *rtd)
 {
+	struct device *dev = snd_soc_component_to_dev(component);
 	struct snd_pcm *pcm = rtd->pcm;
 
-	snd_pcm_set_managed_buffer_all(pcm, SNDRV_DMA_TYPE_DEV, component->dev,
+	snd_pcm_set_managed_buffer_all(pcm, SNDRV_DMA_TYPE_DEV, dev,
 				       0,
 				       AN7581_PCM_MAX_BUFFER_BYTES);
 
@@ -821,7 +823,7 @@ static int an7581_pcm_probe(struct platform_device *pdev)
 	priv = devm_kzalloc(dev, sizeof(*priv), GFP_KERNEL);
 	if (!card || !priv)
 		return -ENOMEM;
-	snd_soc_card_set_drvdata(card, priv);
+	snd_soc_card_set_priv(card, priv);
 
 	base = devm_platform_ioremap_resource(pdev, 0);
 	if (IS_ERR(base))
@@ -898,7 +900,7 @@ static void an7581_pcm_remove(struct platform_device *pdev)
 	struct snd_soc_card *card = platform_get_drvdata(pdev);
 	struct an7581_pcm_priv *priv;
 
-	priv = snd_soc_card_get_drvdata(card);
+	priv = snd_soc_card_to_priv(card);
 	regmap_clear_bits(priv->map, AN7581_PCM_IMR,
 			  AN7581_PCM_IMR_TDESC_UPDATE_INT |
 			  AN7581_PCM_IMR_RDESC_UPDATE_INT);
