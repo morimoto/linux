@@ -991,7 +991,7 @@ static int omap_mcbsp_dai_startup(struct snd_pcm_substream *substream,
 			return err;
 	}
 
-	if (!snd_soc_dai_active(cpu_dai))
+	if (!snd_soc_dai_is_active(cpu_dai))
 		err = omap_mcbsp_request(mcbsp);
 
 	/*
@@ -1048,7 +1048,7 @@ static void omap_mcbsp_dai_shutdown(struct snd_pcm_substream *substream,
 
 	mcbsp->latency[stream1] = 0;
 
-	if (!snd_soc_dai_active(cpu_dai)) {
+	if (!snd_soc_dai_is_active(cpu_dai)) {
 		omap_mcbsp_free(mcbsp);
 		mcbsp->configured = 0;
 	}
@@ -1541,7 +1541,7 @@ static int omap_mcbsp_dai_set_dai_sysclk(struct snd_soc_dai *cpu_dai,
 	}
 
 	/* Set outside a stream, it holds for the next open */
-	if (!snd_soc_dai_active(cpu_dai))
+	if (!snd_soc_dai_is_active(cpu_dai))
 		mcbsp->sysclk_static = true;
 	else if (freq != mcbsp->in_freq)
 		mcbsp->sysclk_static = false;
