@@ -810,7 +810,8 @@ static int aw88081_get_fade_in_time(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	struct aw_device *aw_dev = aw88081->aw_pa;
 
 	ucontrol->value.integer.value[0] = aw_dev->fade_in_time;
@@ -822,7 +823,8 @@ static int aw88081_set_fade_in_time(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	struct aw_device *aw_dev = aw88081->aw_pa;
@@ -845,7 +847,8 @@ static int aw88081_get_fade_out_time(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	struct aw_device *aw_dev = aw88081->aw_pa;
 
 	ucontrol->value.integer.value[0] = aw_dev->fade_out_time;
@@ -857,7 +860,8 @@ static int aw88081_set_fade_out_time(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	struct aw_device *aw_dev = aw88081->aw_pa;
@@ -893,7 +897,8 @@ static int aw88081_profile_info(struct snd_kcontrol *kcontrol,
 			 struct snd_ctl_elem_info *uinfo)
 {
 	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(codec);
+	struct device *dev = snd_soc_component_to_dev(codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	char *prof_name;
 	int count, ret;
 
@@ -928,7 +933,8 @@ static int aw88081_profile_get(struct snd_kcontrol *kcontrol,
 			struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(codec);
+	struct device *dev = snd_soc_component_to_dev(codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 
 	ucontrol->value.integer.value[0] = aw88081->aw_pa->prof_index;
 
@@ -939,14 +945,15 @@ static int aw88081_profile_set(struct snd_kcontrol *kcontrol,
 		struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(codec);
+	struct device *dev = snd_soc_component_to_dev(codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	int ret;
 
 	/* pa stop or stopping just set profile */
 	guard(mutex)(&aw88081->lock);
 	ret = aw88081_dev_set_profile_index(aw88081->aw_pa, ucontrol->value.integer.value[0]);
 	if (ret) {
-		dev_dbg(codec->dev, "profile index does not change");
+		dev_dbg(dev, "profile index does not change");
 		return 0;
 	}
 
@@ -962,7 +969,8 @@ static int aw88081_volume_get(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(codec);
+	struct device *dev = snd_soc_component_to_dev(codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	struct aw_volume_desc *vol_desc = &aw88081->aw_pa->volume_desc;
 
 	ucontrol->value.integer.value[0] = vol_desc->ctl_volume;
@@ -974,7 +982,8 @@ static int aw88081_volume_set(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(codec);
+	struct device *dev = snd_soc_component_to_dev(codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	struct aw_volume_desc *vol_desc = &aw88081->aw_pa->volume_desc;
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
@@ -1002,7 +1011,8 @@ static int aw88081_get_fade_step(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(codec);
+	struct device *dev = snd_soc_component_to_dev(codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 
 	ucontrol->value.integer.value[0] = aw88081->aw_pa->fade_step;
 
@@ -1013,7 +1023,8 @@ static int aw88081_set_fade_step(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(codec);
+	struct device *dev = snd_soc_component_to_dev(codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	int value;
@@ -1169,7 +1180,8 @@ static int aw88081_playback_event(struct snd_soc_dapm_widget *w,
 				struct snd_kcontrol *k, int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 
 	guard(mutex)(&aw88081->lock);
 	switch (event) {
@@ -1205,7 +1217,8 @@ static const struct snd_soc_dapm_route aw88081_audio_map[] = {
 
 static int aw88081_codec_probe(struct snd_soc_component *component)
 {
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 	int ret;
 
 	INIT_DELAYED_WORK(&aw88081->start_work, aw88081_startup_work);
@@ -1222,7 +1235,8 @@ static int aw88081_codec_probe(struct snd_soc_component *component)
 
 static void aw88081_codec_remove(struct snd_soc_component *aw_codec)
 {
-	struct aw88081 *aw88081 = snd_soc_component_get_drvdata(aw_codec);
+	struct device *dev = snd_soc_component_to_dev(aw_codec);
+	struct aw88081 *aw88081 = dev_get_drvdata(dev);
 
 	cancel_delayed_work_sync(&aw88081->start_work);
 	kfree(aw88081->aw_cfg);

@@ -87,7 +87,9 @@ static int xlnx_spdif_startup(struct snd_pcm_substream *substream,
 			      struct snd_soc_dai *dai)
 {
 	u32 val;
-	struct spdif_dev_data *ctx = dev_get_drvdata(dai->dev);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct spdif_dev_data *ctx = dev_get_drvdata(dev);
 
 	val = readl(ctx->base + XSPDIF_CONTROL_REG);
 	val |= XSPDIF_CONTROL_FIFO_FLUSH_MASK;
@@ -106,7 +108,9 @@ static int xlnx_spdif_startup(struct snd_pcm_substream *substream,
 static void xlnx_spdif_shutdown(struct snd_pcm_substream *substream,
 				struct snd_soc_dai *dai)
 {
-	struct spdif_dev_data *ctx = dev_get_drvdata(dai->dev);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct spdif_dev_data *ctx = dev_get_drvdata(dev);
 
 	writel(XSPDIF_SOFT_RESET_VAL, ctx->base + XSPDIF_SOFT_RESET_REG);
 }
@@ -116,13 +120,15 @@ static int xlnx_spdif_hw_params(struct snd_pcm_substream *substream,
 				struct snd_soc_dai *dai)
 {
 	enum xspdif_clk_div clk_cfg;
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct spdif_dev_data *ctx = dev_get_drvdata(dev);
 	u32 val, clk_div;
-	struct spdif_dev_data *ctx = dev_get_drvdata(dai->dev);
 	unsigned long rate;
 
 	rate = clk_get_rate(ctx->aud_clk);
 	if (!rate) {
-		dev_err(dai->dev, "aud_clk_i rate is not available\n");
+		dev_err(dev, "aud_clk_i rate is not available\n");
 		return -EINVAL;
 	}
 
@@ -166,8 +172,10 @@ static int xlnx_spdif_hw_params(struct snd_pcm_substream *substream,
 
 static int rx_stream_detect(struct snd_soc_dai *dai)
 {
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct spdif_dev_data *ctx = dev_get_drvdata(dev);
 	int err;
-	struct spdif_dev_data *ctx = dev_get_drvdata(dai->dev);
 	unsigned long jiffies = msecs_to_jiffies(XSPDIF_CH_STS_UPDATE_TIMEOUT);
 
 	/* start capture only if stream is detected within 40ms timeout */
@@ -175,7 +183,7 @@ static int rx_stream_detect(struct snd_soc_dai *dai)
 					       ctx->rx_chsts_updated,
 					       jiffies);
 	if (!err) {
-		dev_err(dai->dev, "No streaming audio detected!\n");
+		dev_err(dev, "No streaming audio detected!\n");
 		return -EINVAL;
 	}
 	ctx->rx_chsts_updated = false;
@@ -188,7 +196,9 @@ static int xlnx_spdif_trigger(struct snd_pcm_substream *substream, int cmd,
 {
 	u32 val;
 	int ret = 0;
-	struct spdif_dev_data *ctx = dev_get_drvdata(dai->dev);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct spdif_dev_data *ctx = dev_get_drvdata(dev);
 
 	val = readl(ctx->base + XSPDIF_CONTROL_REG);
 	switch (cmd) {

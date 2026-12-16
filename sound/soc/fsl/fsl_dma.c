@@ -274,7 +274,7 @@ static irqreturn_t fsl_dma_isr(int irq, void *dev_id)
 static int fsl_dma_new(struct snd_soc_component *component,
 		       struct snd_soc_pcm_runtime *rtd)
 {
-	struct snd_card *card = rtd->card->snd_card;
+	struct snd_card *card = snd_soc_card_to_snd_card(rtd->card);
 	struct snd_pcm *pcm = rtd->pcm;
 	int ret;
 
@@ -353,9 +353,9 @@ static int fsl_dma_open(struct snd_soc_component *component,
 			struct snd_pcm_substream *substream)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
-	struct device *dev = component->dev;
-	struct dma_object *dma =
-		container_of(component->driver, struct dma_object, dai);
+	const struct snd_soc_component_driver *component_driver = snd_soc_component_to_driver(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct dma_object *dma = container_of(component_driver, struct dma_object, dai);
 	struct fsl_dma_private *dma_private;
 	struct ccsr_dma_channel __iomem *dma_channel;
 	dma_addr_t ld_buf_phys;
@@ -503,7 +503,7 @@ static int fsl_dma_hw_params(struct snd_soc_component *component,
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct fsl_dma_private *dma_private = runtime->private_data;
-	struct device *dev = component->dev;
+	struct device *dev = snd_soc_component_to_dev(component);
 
 	/* Number of bits per sample */
 	unsigned int sample_bits =
@@ -666,7 +666,7 @@ static snd_pcm_uframes_t fsl_dma_pointer(struct snd_soc_component *component,
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct fsl_dma_private *dma_private = runtime->private_data;
-	struct device *dev = component->dev;
+	struct device *dev = snd_soc_component_to_dev(component);
 	struct ccsr_dma_channel __iomem *dma_channel = dma_private->dma_channel;
 	dma_addr_t position;
 	snd_pcm_uframes_t frames;
@@ -764,9 +764,9 @@ static int fsl_dma_close(struct snd_soc_component *component,
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct fsl_dma_private *dma_private = runtime->private_data;
-	struct device *dev = component->dev;
-	struct dma_object *dma =
-		container_of(component->driver, struct dma_object, dai);
+	const struct snd_soc_component_driver *component_driver = snd_soc_component_to_driver(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct dma_object *dma = container_of(component_driver, struct dma_object, dai);
 
 	if (dma_private) {
 		if (dma_private->irq)

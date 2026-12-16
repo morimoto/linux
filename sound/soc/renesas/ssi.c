@@ -89,7 +89,8 @@ struct ssi_priv {
 static int ssi_startup(struct snd_pcm_substream *substream,
 		       struct snd_soc_dai *dai)
 {
-	struct ssi_priv *ssi = &ssi_cpu_data[dai->id];
+	int dai_id = snd_soc_dai_id(dai);
+	struct ssi_priv *ssi = &ssi_cpu_data[dai_id];
 	if (ssi->inuse) {
 		pr_debug("ssi: already in use!\n");
 		return -EBUSY;
@@ -101,7 +102,8 @@ static int ssi_startup(struct snd_pcm_substream *substream,
 static void ssi_shutdown(struct snd_pcm_substream *substream,
 			 struct snd_soc_dai *dai)
 {
-	struct ssi_priv *ssi = &ssi_cpu_data[dai->id];
+	int dai_id = snd_soc_dai_id(dai);
+	struct ssi_priv *ssi = &ssi_cpu_data[dai_id];
 
 	ssi->inuse = 0;
 }
@@ -109,7 +111,8 @@ static void ssi_shutdown(struct snd_pcm_substream *substream,
 static int ssi_trigger(struct snd_pcm_substream *substream, int cmd,
 		       struct snd_soc_dai *dai)
 {
-	struct ssi_priv *ssi = &ssi_cpu_data[dai->id];
+	int dai_id = snd_soc_dai_id(dai);
+	struct ssi_priv *ssi = &ssi_cpu_data[dai_id];
 
 	switch (cmd) {
 	case SNDRV_PCM_TRIGGER_START:
@@ -129,7 +132,8 @@ static int ssi_hw_params(struct snd_pcm_substream *substream,
 			 struct snd_pcm_hw_params *params,
 			 struct snd_soc_dai *dai)
 {
-	struct ssi_priv *ssi = &ssi_cpu_data[dai->id];
+	int dai_id = snd_soc_dai_id(dai);
+	struct ssi_priv *ssi = &ssi_cpu_data[dai_id];
 	unsigned long ssicr = SSIREG(SSICR);
 	unsigned int bits, channels, swl, recv, i;
 
@@ -208,7 +212,8 @@ static int ssi_hw_params(struct snd_pcm_substream *substream,
 static int ssi_set_sysclk(struct snd_soc_dai *cpu_dai, int clk_id,
 			  unsigned int freq, int dir)
 {
-	struct ssi_priv *ssi = &ssi_cpu_data[cpu_dai->id];
+	int dai_id = snd_soc_dai_id(cpu_dai);
+	struct ssi_priv *ssi = &ssi_cpu_data[dai_id];
 
 	ssi->sysclk = freq;
 
@@ -221,7 +226,8 @@ static int ssi_set_sysclk(struct snd_soc_dai *cpu_dai, int clk_id,
  */
 static int ssi_set_clkdiv(struct snd_soc_dai *dai, int did, int div)
 {
-	struct ssi_priv *ssi = &ssi_cpu_data[dai->id];
+	int dai_id = snd_soc_dai_id(dai);
+	struct ssi_priv *ssi = &ssi_cpu_data[dai_id];
 	unsigned long ssicr;
 	int i;
 
@@ -244,7 +250,8 @@ static int ssi_set_clkdiv(struct snd_soc_dai *dai, int did, int div)
 
 static int ssi_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 {
-	struct ssi_priv *ssi = &ssi_cpu_data[dai->id];
+	int dai_id = snd_soc_dai_id(dai);
+	struct ssi_priv *ssi = &ssi_cpu_data[dai_id];
 	unsigned long ssicr = SSIREG(SSICR);
 
 	pr_debug("ssi_set_fmt()\nssicr was    0x%08lx\n", ssicr);
