@@ -401,7 +401,9 @@ release:
 static int aw88461_hw_params(struct snd_pcm_substream *substream,
 			     struct snd_pcm_hw_params *params, struct snd_soc_dai *dai)
 {
-	struct aw88461 *amp = snd_soc_component_get_drvdata(dai->component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88461 *amp = dev_get_drvdata(dev);
 	unsigned int frame, val, width;
 	int ret;
 
@@ -444,7 +446,9 @@ static int aw88461_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 static int aw88461_trigger(struct snd_pcm_substream *substream, int cmd,
 			   struct snd_soc_dai *dai)
 {
-	struct aw88461 *amp = snd_soc_component_get_drvdata(dai->component);
+	struct snd_soc_component *component = snd_soc_dai_to_component(dai);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88461 *amp = dev_get_drvdata(dev);
 
 	switch (cmd) {
 	case SNDRV_PCM_TRIGGER_START:
@@ -488,7 +492,8 @@ static int aw88461_volume_get(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *value)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct aw88461 *amp = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88461 *amp = dev_get_drvdata(dev);
 
 	guard(mutex)(&amp->lock);
 	value->value.integer.value[0] = amp->volume;
@@ -499,7 +504,8 @@ static int aw88461_volume_put(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *value)
 {
 	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
-	struct aw88461 *amp = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88461 *amp = dev_get_drvdata(dev);
 	long volume = value->value.integer.value[0];
 	int ret;
 
@@ -526,7 +532,8 @@ static int aw88461_event(struct snd_soc_dapm_widget *w,
 			 struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
-	struct aw88461 *amp = snd_soc_component_get_drvdata(component);
+	struct device *dev = snd_soc_component_to_dev(component);
+	struct aw88461 *amp = dev_get_drvdata(dev);
 
 	if (event == SND_SOC_DAPM_POST_PMU) {
 		/* The I2S source may not start its clocks until PCM trigger. */
