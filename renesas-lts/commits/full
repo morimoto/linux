@@ -1,3 +1,89 @@
+# renesas-sdk-v4.41.0_hil
+bf142a334a076 net: renesas: rswitch: Fix gPTP and TX timestamping on RSW30
+afa95b857a0f8 net: ethernet: renesas: rswitch: Add frame preemption support
+3b1b747cc8ab5 arm64: renesas_bsp_defconfig: Enable MQPRIO and traffic control options
+3ddc24a6de30c arm64: renesas_bsp_defconfig: Enable Bridge, VLAN, Switchdev and TC configs for R-Switch
+47ac9d588bada net: ethernet: renesas: rswitch: fix CBS disable offload and mqprio TC count
+b5b7b519c9958 net: ethernet: renesas: rswitch: fix unhandled IRQ and NAPI for L2 exception queue
+f27665d63512e net: ethernet: renesas: rswitch: fix crashes during suspend and resume
+656b86795b3a2 net: ethernet: renesas: rswitch: Add 10G Ethernet port support
+8c670482aab02 net: ethernet: renesas: rswitch: Add runtime speed change handling
+3d62e19549af7 net: renesas: rswitch: Serialize MDIO accesses to shared MPSM
+f904c636c01c2 net: ethernet: renesas: rswitch: Add fully reset the switch on resume from deepstop
+7cfadd7170b5d net: renesas: rswitch: add RX checksum offload support
+9f0f4baacfd22 net: ethernet: renesas: rswitch: restart all TX queues on open
+4342e95f5e836 net: ethernet: renesas: rswitch: Map TX/RX queues to dedicated interrupts for GWCA chains
+d0dbbdf944ab8 net: ethernet: renesas: rswitch: Add TX and RX multi-queue support
+8d4c219e87bd2 net: renesas: rswitch: Refactor NAPI implementation to support multi-queue
+e734a6e4738d8 net: renesas: rswitch: Implement NAPI for TX
+f9e0851d3b9f5 net: renesas: rswitch: Preserve MAC addresses across deferred probe
+373af81963fd2 arm64: renesas_bsp_defconfig: Enable ETHER SWITCH support
+a08b8a335eb3f net: renesas: rswitch: add internal tsn port
+659d9f0ce4d72 arm64: dts: renesas: ironhide-common: Add internal tsn port
+02b17dc7cce8e net: renesas: rswitch: remove obsolete lable
+2d0b887d734c7 net: renesas: rswitch: fix device_node refcount leak in rswitch_get_port_node()
+ea33cb749c65a net: ethernet: renesas: rswitch: fix device_node refcount leak in rswitch_get_port_node()
+236f46fd3bdde net: renesas: rswitch: use scoped version of for_each_available_child_of_node
+37f6c5bad9e27 net: ethernet: renesas: rswitch: fix device_node refcount leak in rswitch_get_port_node()
+08c66a0efaaa6 arm64: dts: renesas: ironhide-common: Add max-speed for tsn5
+43b842d7f0a57 net: renesas: rswitch: add ethernet agent stats
+2a1fa6d535f81 net: renesas: rswitch: fix module dependency between rswitch and rtsn
+11740a0ad0c67 net: renesas: rswitch: add default port forwarding for TSNA
+57df6bc04df91 net: renesas: rswitch: use resource managed version of netdev functions
+a61321788dfe2 net: renesas: rswitch: clean up some error handling
+4b2aef3082553 net: renesas: rswitch: add ethtool stats
+69f1bd03f8393 net: renesas: rswitch: check civ value and therow error if 0
+e157885cfea20 net: renesas: rswitch: fix peer port link loss on cable unplug
+7c11c9ec43f18 net: renesas: rswitch: set SC_TAG as default when no VLAN config is used and disable FWPBFC for switching ports
+f02b016667e62 net: renesas: rswitch: pass SC-tags by default
+753115a83c236 net: renesas: rswitch: refactor parallel_mode
+1454bfe5f1878 net: renesas: rswitch: port and update error handling in probe
+e7920da4384ae net: renesas: rswitch: port suspend and resume changes from rswitch3 driver
+8a0640f61a686 net: renesas: rswitch: add additional tx queues
+5ee242a9ebd11 net: renesas: rswitch: move ethtool functions to separate files
+d72d6d99e34f7 net: renesas: rswitch: add tc cbs classifier configuration
+f391af79c7292 net: renesas: rswitch: fix ageing for rswitch3
+61800860dc0ff net: renesas: rswitch: force link status for fixed-link connections
+5d999e358984f net: renesas: rswitch: add vlan support
+ca6b9e380aee4 net: renesas: rswitch: add checks for rsw version
+58db172479b48 net: renesas: rswitch: merge X5H changes from XOS driver
+1dd22570f5ed0 net: renesas: rswitch: update L2 switching for rswitch3
+772a00a382ad7 net: renesas: rswitch: map base address of each sub IP
+c83fa49740989 dt-bindings: net: renesas,ether-switch: Add R-Car X5H compatible string
+c26f05855d587 net: renesas: rswitch: add rsw3 register definitions
+5bf3291781553 net: renesas: rswitch: move register and bit definitions to separate header
+5cc893f7a8987 net: renesas: rswitch: add vlan aware switching
+808969ae3f52d net: renesas: rswitch: add handler for FDB notification
+e263d0533dffc net: renesas: rswitch: add passing of rswitch_private into notifiers
+f9589acc3fb41 net: renesas: rswitch: clean up is_rdev rswitch_device checking
+9b824fd261677 net: renesas: rswitch: update port HW init
+db37af34a5562 net: renesas: rswitch: add basic vlan init to rswitch_fwd_init
+3df5104f868d8 net: renesas: rswitch: add locking for agent clock control
+a8973a807d9ed net: renesas: rswitch: make helper functions available to whole driver
+51b6ff94290ee net: renesas: rswitch: add forwarding rules for gwca
+9f68882b3ed7f net: renesas: rswitch: add exception path for packets with unknown dst MAC
+20c773397c84c net: renesas: rswitch: add register definitions for vlan support
+3dedb54a02729 net: renesas: rswitch: fix FWPC2 register access macros
+c1a4e786a6556 net: renesas: rswitch: use device instead of net_device
+c81012f62349d net: renesas: rswitch: improve port change mode functions
+19e5b71e9446a net: renesas: rswitch: fix forwarding offload statemachine
+2ad48b5c168bd net: renesas: rswitch: remove separate rswitch3 driver
+4ca98308cdc2f net: renesas: rswitch: replace rswitch driver with upstream version
+b5facedb192ac arm64: dts: renesas: Add per-camera remote I2C addresses
+4d96d1ec4338b dt-bindings: media: i2c: Add maxim,sensor-remote-i2c-addr and ar0820
+808cb843f225a media: renesas: rcar-vin: Fix RAW8 capture on R-Car Gen5
+b998362acd44e media: renesas: rcar-csi2: Fix C-PHY link frequency handling
+6c01c34336dcb PCI: dwc: rcar-gen5: Cleanup unused macros and add register bit definitions
+2d696b76fd0c7 misc: pci_endpoint_test: Remove use_polling from default_data
+015f9409807bc PCI: dwc: rcar-gen5: Drive CLKREQ# from the PCIe6 driver
+5fcd323e2da7a PCI: dwc: rcar-gen5: Drive CLKREQ# from the PCIe4 driver
+6478e0637c71d arm64: dts: renesas: ironhide: Move PCIe CLKREQ# to the PCIe nodes
+e101958e7462b Revert "arm64: dts: renesas: ironhide: Correct interface property for MP-PHY"
+d2c03b8af245d phy: renesas: mp-phy-rcar-gen5: Fix PCIe4 x4 stuck at Gen1
+ab9e49ba983a4 PCI: dwc: rcar-gen5: Support PCIe4 operate at higher link speed
+756cddd4e8fcf arm64: dts: renesas: r8a78000: Update the link speed and link width for PCIe4
+3c359ae983dd0 phy: renesas: mp-phy-rcar-gen5: Add firmware update for PCIe
+e5435d4998028 arm64: dts: renesas: r8a78000: Add SCMI resets to VCP5 UIO nodes
 # renesas-sdk-v4.40.0_hil
 74d360a1a1935 arm64: dts: renesas: perceptor: Refactor common parts of Perceptor variants
 2d6d0e0cb9353 arm64: dts: renesas: ironhide/perceptor: Document out-of-tree driver
